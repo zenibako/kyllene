@@ -582,37 +582,41 @@ internal fun SettingsView(
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
             )
             Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 14.dp, end = 14.dp, bottom = 32.dp),
+                // On a Kompakt the rows stop short of the pager column at the right edge.
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 14.dp, end = if (isEInkDevice) 34.dp else 14.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 22.dp else 0.dp),
             ) { SearchableSettings(query) {
                 if (query.isBlank()) AccountCard(gatewayName, gatewayUrl, info.userLabel, onCheckConnection)
 
                 Section(stringResource(Res.string.settings_section_appearance)) {
-                    Field(stringResource(Res.string.settings_theme)) {
-                        // The control takes its labels as a plain lambda, so the words are resolved first.
-                        val themeLabels = ThemeMode.entries.associateWith { themeModeLabel(it) }
-                        SegmentedControl(
-                            options = ThemeMode.entries,
-                            selected = settings.theme,
-                            onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
-                            optionLabel = { themeLabels.getValue(it) },
-                            optionIcon = {
-                                when (it) {
-                                    ThemeMode.System -> if (isDesktop) Lucide.Monitor else Lucide.Smartphone
-                                    ThemeMode.Light -> Lucide.Sun
-                                    ThemeMode.Dark -> Lucide.Moon
-                                }
-                            },
-                        )
+                    // A Kompakt draws black on white whatever these say, so it leaves them out.
+                    if (!isEInkDevice) {
+                        Field(stringResource(Res.string.settings_theme)) {
+                            // The control takes its labels as a plain lambda, so the words are resolved first.
+                            val themeLabels = ThemeMode.entries.associateWith { themeModeLabel(it) }
+                            SegmentedControl(
+                                options = ThemeMode.entries,
+                                selected = settings.theme,
+                                onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
+                                optionLabel = { themeLabels.getValue(it) },
+                                optionIcon = {
+                                    when (it) {
+                                        ThemeMode.System -> if (isDesktop) Lucide.Monitor else Lucide.Smartphone
+                                        ThemeMode.Light -> Lucide.Sun
+                                        ThemeMode.Dark -> Lucide.Moon
+                                    }
+                                },
+                            )
+                        }
+                        Divider()
+                        Field(stringResource(Res.string.settings_accent), detail = stringResource(Res.string.settings_accent_detail)) {
+                            AccentPicker(
+                                selected = AccentPalette.named(settings.accent),
+                                onSelect = { palette -> onUpdate { it.copy(accent = palette.name) } },
+                            )
+                        }
+                        Divider()
                     }
-                    Divider()
-                    Field(stringResource(Res.string.settings_accent), detail = stringResource(Res.string.settings_accent_detail)) {
-                        AccentPicker(
-                            selected = AccentPalette.named(settings.accent),
-                            onSelect = { palette -> onUpdate { it.copy(accent = palette.name) } },
-                        )
-                    }
-                    Divider()
                     // The launcher's icon is the phone's; the desktop keeps Herald's own.
                     if (!isDesktop) NavRow(title = stringResource(Res.string.settings_app_icon), detail = stringResource(appIcon.labelRes), icon = Lucide.LayoutGrid, onClick = onOpenAppIcon)
                     if (!isDesktop) Divider()
@@ -623,20 +627,22 @@ internal fun SettingsView(
                         onClick = onOpenLanguage,
                     )
                     Divider()
-                    SwitchRow(
-                        title = stringResource(Res.string.settings_pure_black),
-                        detail = stringResource(Res.string.settings_pure_black_detail),
-                        checked = settings.pureBlack,
-                        onCheckedChange = { on -> onUpdate { it.copy(pureBlack = on) } },
-                    )
-                    Divider()
-                    SwitchRow(
-                        title = stringResource(Res.string.settings_glow),
-                        detail = stringResource(Res.string.settings_glow_detail),
-                        checked = settings.glow,
-                        onCheckedChange = { on -> onUpdate { it.copy(glow = on) } },
-                    )
-                    Divider()
+                    if (!isEInkDevice) {
+                        SwitchRow(
+                            title = stringResource(Res.string.settings_pure_black),
+                            detail = stringResource(Res.string.settings_pure_black_detail),
+                            checked = settings.pureBlack,
+                            onCheckedChange = { on -> onUpdate { it.copy(pureBlack = on) } },
+                        )
+                        Divider()
+                        SwitchRow(
+                            title = stringResource(Res.string.settings_glow),
+                            detail = stringResource(Res.string.settings_glow_detail),
+                            checked = settings.glow,
+                            onCheckedChange = { on -> onUpdate { it.copy(glow = on) } },
+                        )
+                        Divider()
+                    }
                     Field(stringResource(Res.string.settings_text_size), detail = if (isDesktop) stringResource(Res.string.settings_text_size_desktop_detail) else stringResource(Res.string.settings_text_size_detail)) {
                         TextSizeSlider(settings.textSize, onSelect = { size -> onUpdate { it.copy(textSize = size) } })
                     }

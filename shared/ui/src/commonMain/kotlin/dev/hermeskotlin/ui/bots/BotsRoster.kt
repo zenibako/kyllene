@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.handCursor
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -243,7 +245,15 @@ fun BotsRoster(
     Box(Modifier.fillMaxSize()) {
         fun LazyListScope.botRows(bots: List<Bot>, prefix: String, hidden: Boolean) {
             items(bots, key = { "$prefix:${it.name}" }) { bot ->
-                card(bot, hidden, Modifier.fillMaxWidth().padding(bottom = 3.dp))
+                if (isEInkDevice) {
+                    // A Kompakt's lists set rows apart with the stock dashed line.
+                    Column {
+                        card(bot, hidden, Modifier.fillMaxWidth())
+                        DashedDivider(start = 16.dp)
+                    }
+                } else {
+                    card(bot, hidden, Modifier.fillMaxWidth().padding(bottom = 3.dp))
+                }
             }
         }
         val list = rememberLazyListState()
@@ -485,6 +495,8 @@ private fun BotCard(
                 .heightIn(min = MinTouchTarget)
                 .clip(shape)
                 .background(if (selected) Theme[colors][accentSoft] else Color.Transparent)
+                // E Ink: the open bot is outlined, as its soft tint is plain white there.
+                .then(if (selected && isEInkDevice) Modifier.border(2.dp, Theme[colors][text], shape) else Modifier)
                 .drawBehind {
                     if (selected && tone == BotTone.Attention) {
                         val edge = 3.dp.toPx()
