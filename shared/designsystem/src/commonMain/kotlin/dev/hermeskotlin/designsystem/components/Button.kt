@@ -87,7 +87,9 @@ fun Button(
     // On a Kompakt: 12 dp corners (8 dp small), filled black or a 2 dp black outline, Lato Black labels.
     val eInk = isEInkDevice
     val shape = if (eInk) RoundedCornerShape(if (size == ButtonSize.Small) 8.dp else 12.dp) else CircleShape
-    val (container, content) = when (variant) {
+    // A disabled button on a Kompakt is white with a 2 dp outline and a faint label, not a dimmed (grey) fill.
+    val stillEInk = eInk && !enabled
+    val (container0, content0) = when (variant) {
         ButtonVariant.Primary -> Theme[colors][accent] to Theme[colors][onAccent]
         ButtonVariant.Secondary -> Theme[colors][surface3] to Theme[colors][textColor]
         ButtonVariant.Outline -> Color.Transparent to Theme[colors][textColor]
@@ -95,7 +97,11 @@ fun Button(
         ButtonVariant.Danger -> Theme[colors][danger] to Color.White
         ButtonVariant.Inverse -> Theme[colors][inverse] to Theme[colors][onInverse]
     }
-    val outline = if (eInk && variant != ButtonVariant.Ghost && !(variant == ButtonVariant.Primary || variant == ButtonVariant.Danger || variant == ButtonVariant.Inverse)) {
+    val container = if (stillEInk) Color.White else container0
+    val content = if (stillEInk) Theme[colors][textColor].copy(alpha = 0.3f) else content0
+    val outline = if (stillEInk) {
+        Modifier.border(2.dp, Theme[colors][textColor], shape)
+    } else if (eInk && variant != ButtonVariant.Ghost && !(variant == ButtonVariant.Primary || variant == ButtonVariant.Danger || variant == ButtonVariant.Inverse)) {
         Modifier.border(2.dp, Theme[colors][strokeStrong], shape)
     } else if (variant == ButtonVariant.Outline) {
         Modifier.border(1.dp, Theme[colors][strokeStrong], shape)
@@ -116,7 +122,7 @@ fun Button(
             .then(if (accessibleLabel == null) Modifier else Modifier.semantics { contentDescription = accessibleLabel })
             .handCursor(enabled && !loading)
             .defaultMinSize(minHeight = if (LocalDesktopLayout.current) size.desktopHeight else if (eInk) size.eInkHeight else size.height)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled || eInk) 1f else 0.45f)
             .then(glow)
             .then(outline)
             // Clipped after the glow, so the glow spreads past the pill and the press stays inside it.

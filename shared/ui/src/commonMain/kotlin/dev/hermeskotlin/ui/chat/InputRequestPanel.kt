@@ -377,22 +377,27 @@ private fun AnswerKeys(ready: Boolean, onEnter: () -> Unit, onEscape: () -> Unit
 private fun AnswerPill(text: String, strong: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier, keyHint: String? = null) {
     val fill = Theme[colors][if (strong) inverse else surface3]
     val on = Theme[colors][if (strong) onInverse else textColor]
+    // A Kompakt's answers are 48 dp buttons with 12 dp corners: the strong one filled black, the other outlined.
+    // Not yet armed, they stay as they are and only their label goes faint: a dimmed fill is a grey smear on E Ink.
+    val eInk = isEInkDevice
+    val pillShape = if (eInk) RoundedCornerShape(12.dp) else CircleShape
     UnstyledButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
             .handCursor(enabled)
             .defaultMinSize(minHeight = MinTouchTarget)
-            .alpha(if (enabled) 1f else 0.45f)
-            .background(fill, CircleShape),
+            .alpha(if (enabled || eInk) 1f else 0.45f)
+            .background(fill, pillShape)
+            .then(if (eInk && !strong) Modifier.border(2.dp, Theme[colors][textColor], pillShape) else Modifier),
         indication = rememberHoverIndication(on),
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text,
-                style = Theme[typography][label].copy(fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium),
-                color = on,
+                style = Theme[typography][label].copy(fontWeight = if (eInk) FontWeight.Black else if (strong) FontWeight.SemiBold else FontWeight.Medium),
+                color = if (eInk && !enabled) on.copy(alpha = 0.3f) else on,
             )
             // The key that answers the same, quieter than the answer; a screen reader is told by the button.
             if (keyHint != null) {
@@ -661,6 +666,8 @@ private fun ChoiceRow(choice: String, question: ClarifyQuestion, selected: Boole
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) Theme[colors][accentSoft] else Theme[colors][input], shape)
+            // A Kompakt's choice: an outlined 48 dp option, the picked one at 3 dp with its label in Black.
+            .then(if (isEInkDevice) Modifier.heightIn(min = 48.dp).border(if (selected) 3.dp else 2.dp, Theme[colors][textColor], shape) else Modifier)
             .handCursor()
             .clickable(role = if (question.multiSelect) Role.Checkbox else Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -673,7 +680,11 @@ private fun ChoiceRow(choice: String, question: ClarifyQuestion, selected: Boole
             tint = if (selected) Theme[colors][accentText] else Theme[colors][textTertiary],
             modifier = Modifier.size(18.dp),
         )
-        Text(choice, style = Theme[typography][bodySmall], color = Theme[colors][textColor])
+        Text(
+            choice,
+            style = Theme[typography][bodySmall].let { if (isEInkDevice && selected) it.copy(fontWeight = FontWeight.Black) else it },
+            color = Theme[colors][textColor],
+        )
     }
 }
 
