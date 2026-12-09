@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.settings
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 
 import androidx.compose.foundation.Image
@@ -1435,9 +1437,10 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
             .padding(bottom = if (searching) 22.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // A Kompakt's section headers are the stock 21 sp Black, in sentence case.
         Text(
-            title.uppercase(),
-            style = Theme[typography][eyebrow],
+            if (isEInkDevice) title else title.uppercase(),
+            style = if (isEInkDevice) Theme[typography][eyebrow].copy(fontSize = 21.sp, lineHeight = 25.sp) else Theme[typography][eyebrow],
             color = Theme[colors][textTertiary],
             // Spoken as written, not spelled out in capitals.
             modifier = Modifier.padding(start = 6.dp).semantics {
@@ -1445,9 +1448,16 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
                 contentDescription = title
             },
         )
-        Surface(Modifier.fillMaxWidth()) {
+        // A Kompakt lists the rows on the page, ruled by dashed lines, not in an outlined card.
+        if (isEInkDevice) {
             CompositionLocalProvider(LocalSettingsQuery provides if (whole) "" else query) {
-                Column(Modifier.onSizeChanged { empty = it.height == 0 }, content = content)
+                Column(Modifier.fillMaxWidth().onSizeChanged { empty = it.height == 0 }, content = content)
+            }
+        } else {
+        Surface(Modifier.fillMaxWidth()) {
+                CompositionLocalProvider(LocalSettingsQuery provides if (whole) "" else query) {
+                    Column(Modifier.onSizeChanged { empty = it.height == 0 }, content = content)
+                }
             }
         }
     }
@@ -1530,6 +1540,8 @@ private val SECTION_NAV_TOP = 72.dp
 internal fun Divider() {
     // Searching, the rows that are left stand alone; a rule would mark where hidden ones were.
     if (LocalSettingsQuery.current.isNotBlank()) return
+    // A Kompakt's settings rows are set apart by the stock dashed line, from the text start to the edge.
+    if (isEInkDevice) return DashedDivider(start = 14.dp)
     Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
 }
 
