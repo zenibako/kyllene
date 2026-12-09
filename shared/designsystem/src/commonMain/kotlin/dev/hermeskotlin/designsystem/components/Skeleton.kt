@@ -1,6 +1,11 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -29,6 +34,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
  */
 @Composable
 fun Skeleton(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp)) {
+    if (isEInkDevice) {
+        // An empty slot on E Ink is a 1 dp dashed outline, not a grey fill with a moving light.
+        return Box(
+            modifier.clearAndSetSemantics {}.drawBehind {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, Color.Black, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))))
+            },
+        )
+    }
     val base = Theme[colors][surface]
     val light = Theme[colors][surface3]
     val sweep by rememberInfiniteTransition(label = "skeleton").animateFloat(

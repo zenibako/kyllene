@@ -11,6 +11,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.shadow
+import dev.hermeskotlin.designsystem.isEInkDevice
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import com.composeunstyled.DialogPanel
 import com.composeunstyled.DialogScope
@@ -229,7 +233,7 @@ private fun DialogScope.SheetPanel(
             .widthIn(max = DESKTOP_SHEET_WIDTH)
             .fillMaxWidth()
             // A popover floats over an undimmed window, so a shadow lifts it off what's under it, as a menu's does.
-            .then(if (popover) Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f)) else Modifier)
+            .then(if (popover && !isEInkDevice) Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f)) else Modifier)
             .background(Theme[colors][surfaceElevated], shape)
             .border(1.dp, Theme[colors][stroke], shape)
             .onFocusChanged { onFocusInside(it.hasFocus) }
@@ -282,7 +286,9 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
             if (rules.onPosition(idle = idle, hidden = hidden, visible = stillVisible)) dismiss()
         }
     }
-    val shape = RoundedCornerShape(topStart = Theme[radii][radiusLarge], topEnd = Theme[radii][radiusLarge])
+    // A Kompakt's sheets are square with a 3 dp black top border and no scrim, as its stock apps draw them.
+    val eInk = isEInkDevice
+    val shape = if (eInk) RectangleShape else RoundedCornerShape(topStart = Theme[radii][radiusLarge], topEnd = Theme[radii][radiusLarge])
 
     UnstyledModalBottomSheet(
         state = state,
@@ -290,7 +296,7 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
         // from the sheet's state rebuilt it mid-drag and every drag-down was cancelled. confirmDetentChange above
         // holds back early taps instead.
         properties = ModalBottomSheetProperties(dismissOnClickOutside = true, offsetForIme = false),
-        overlay = { Scrim(scrimColor = Color.Black.copy(alpha = 0.45f), enter = fadeIn(), exit = fadeOut()) },
+        overlay = { Scrim(scrimColor = if (eInk) Color.Transparent else Color.Black.copy(alpha = 0.45f), enter = fadeIn(), exit = fadeOut()) },
     ) {
         // Measure the keyboard space with the sheet, so its bottom anchor follows IME animation instead of
         // subtracting a changing inset from an independently animated sheet offset.
@@ -301,12 +307,18 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .background(Theme[colors][surfaceElevated], shape)
-                    .border(1.dp, Theme[colors][stroke], shape),
+                    .then(
+                        if (eInk) {
+                            Modifier.drawBehind { drawRect(Color.Black, size = Size(size.width, 3.dp.toPx())) }
+                        } else {
+                            Modifier.border(1.dp, Theme[colors][stroke], shape)
+                        },
+                    ),
             ) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                         DragIndication(
-                            Modifier.size(36.dp, 4.dp).background(Theme[colors][strokeStrong], CircleShape),
+                            Modifier.size(36.dp, 4.dp).background(if (eInk) Color.Transparent else Theme[colors][strokeStrong], CircleShape),
                         )
                     }
                     content()

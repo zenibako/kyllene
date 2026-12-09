@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.LinearEasing
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -28,6 +29,8 @@ fun Spinner(
     modifier: Modifier = Modifier.size(20.dp),
     color: Color = Theme[colors][accent],
 ) {
+    // E Ink shows a still arc: a turning one redraws the panel for nothing.
+    if (isEInkDevice) return StillSpinner(modifier, color)
     val transition = rememberInfiniteTransition(label = "spinner")
     val rotation by transition.animateFloat(
         initialValue = 0f,
@@ -52,5 +55,14 @@ fun Spinner(
             useCenter = false,
             style = Stroke(strokeWidth, cap = StrokeCap.Round),
         )
+    }
+}
+
+@Composable
+private fun StillSpinner(modifier: Modifier, color: Color) {
+    val loading = LocalDesignWords.current.loading
+    Canvas(modifier.semantics { contentDescription = loading }) {
+        val strokeWidth = size.minDimension * 0.12f
+        drawArc(color = color, startAngle = -90f, sweepAngle = 270f, useCenter = false, style = Stroke(strokeWidth, cap = StrokeCap.Round))
     }
 }

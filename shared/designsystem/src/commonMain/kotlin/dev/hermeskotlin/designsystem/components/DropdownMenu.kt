@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.fadeIn
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -134,7 +135,8 @@ fun DropdownMenu(
                     .widthIn(min = 200.dp, max = 280.dp)
                     // As wide as the widest row, so every row can fill it and take a tap anywhere across.
                     .width(IntrinsicSize.Max)
-                    .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f))
+                    // No shadows on E Ink.
+                    .then(if (isEInkDevice) Modifier else Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f)))
                     .clip(shape)
                     .background(Theme[colors][surfaceElevated])
                     .border(1.dp, Theme[colors][stroke], shape)
