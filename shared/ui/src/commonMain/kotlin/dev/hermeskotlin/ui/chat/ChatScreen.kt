@@ -4414,8 +4414,19 @@ private fun Composer(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            // A Kompakt's compose bar sits flush at the bottom on solid paper under a rule, as in stock Messages:
+            // nothing of the chat shows around or below it.
+            .then(
+                if (isEInkDevice) {
+                    Modifier
+                        .background(Color.White)
+                        .drawBehind { drawRect(Color.Black, size = Size(size.width, 2.dp.toPx())) }
+                } else {
+                    Modifier
+                },
+            )
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)
+            .padding(start = 12.dp, end = 12.dp, top = if (isEInkDevice) 10.dp else 6.dp, bottom = 10.dp)
             .onSizeChanged { onShrink((openHeight[0] - it.height).coerceAtLeast(0)) }
             // The dock floats over the chat on a soft shadow.
             .dropShadow(shape, DockShadow)
