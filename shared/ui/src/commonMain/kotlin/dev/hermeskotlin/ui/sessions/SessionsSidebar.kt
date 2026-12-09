@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.components.DashedDivider
 import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
@@ -2724,7 +2725,7 @@ private fun SessionList(
             state = listState,
             modifier = Modifier.fillMaxSize().arrowFocus().then(if (isDesktop) Modifier.onKeyEvent(jump) else Modifier),
             // Room to scroll the last rows out from under the floating footer.
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = LocalFooterInset.current),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp + ScrollbarColumn, bottom = LocalFooterInset.current),
             content = {
                 positions.clear()
                 PositionsScope(this, positions).rows()

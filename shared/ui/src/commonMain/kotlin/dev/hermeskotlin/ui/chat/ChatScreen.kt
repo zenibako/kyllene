@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.gateways.savedLabel
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.ui.PlatformBackHandler
 import dev.hermeskotlin.ui.ReleaseFocusWhenKeyboardPutAway
@@ -2427,7 +2428,7 @@ private fun Messages(
             modifier = Modifier.fillMaxSize().nestedScroll(readBack)
                 .then(if (controlHaze != null) Modifier.hazeSource(controlHaze) else Modifier),
             // On a Kompakt the pager column takes the right edge: the text stops short of it.
-            contentPadding = PaddingValues(start = side, end = side + if (isEInkDevice) 20.dp else 0.dp, top = 12.dp, bottom = 12.dp + bottomInset),
+            contentPadding = PaddingValues(start = side, end = side + ScrollbarColumn, top = 12.dp, bottom = 12.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else 20.dp, Alignment.Bottom),
         ) {
             // By kind, so a row scrolled off is reused for one of its own sort rather than rebuilt (a reply for a reply).
@@ -3007,7 +3008,14 @@ internal fun UserBubble(
                                 .clip(shape)
                                 .background(Theme[colors][if (waiting) accentSoft else userBubble], shape)
                                 // The prompt being edited is outlined in the text color, which shows on the accent fill.
-                                .then(if (editing) Modifier.border(2.dp, Theme[colors][textColor], shape) else Modifier)
+                                .then(
+                                    when {
+                                        // A Kompakt: white with the stock 2 dp outline, 3.5 dp while it's being edited.
+                                        isEInkDevice -> Modifier.border(if (editing) 3.5.dp else 2.dp, Theme[colors][textColor], shape)
+                                        editing -> Modifier.border(2.dp, Theme[colors][textColor], shape)
+                                        else -> Modifier
+                                    },
+                                )
                                 .then(
                                     // A desktop's way to the same actions: a right-click, which leaves a drag to select
                                     // the text as it does in a reply. A phone keeps its long-press.
@@ -3099,7 +3107,8 @@ internal fun UserBubble(
 @Composable
 internal fun userBubbleShape(): RoundedCornerShape {
     val round = Theme[radii][radiusLarge]
-    return RoundedCornerShape(topStart = round, topEnd = round, bottomEnd = Theme[radii][radiusXSmall], bottomStart = round)
+    // A Kompakt's sent message has one square corner as its tail, as the stock Messages app draws it.
+    return RoundedCornerShape(topStart = round, topEnd = round, bottomEnd = if (isEInkDevice) 0.dp else Theme[radii][radiusXSmall], bottomStart = round)
 }
 
 /** How much of the row a prompt's bubble may take. */

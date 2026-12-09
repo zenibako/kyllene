@@ -181,6 +181,7 @@ import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.components.BottomSheet
 import dev.hermeskotlin.designsystem.components.Button
 import dev.hermeskotlin.designsystem.components.VerticalScrollbar
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import androidx.compose.foundation.layout.fillMaxHeight
 import dev.hermeskotlin.designsystem.components.ButtonSize
 import dev.hermeskotlin.designsystem.components.ButtonVariant
@@ -569,6 +570,7 @@ internal fun SettingsView(
         // New words show their matches from the top, not part way down where the page was scrolled to.
         LaunchedEffect(search, scroll) { snapshotFlow { search.text.toString() }.drop(1).collect { scroll.scrollTo(0) } }
         val focus = LocalFocusManager.current
+        var listTop by remember { mutableStateOf(0) }
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             SubpageHeader(stringResource(Res.string.common_settings), onBack = onBack)
             TextField(
@@ -582,8 +584,11 @@ internal fun SettingsView(
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
             )
             Column(
-                // On a Kompakt the rows stop short of the pager column at the right edge.
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 14.dp, end = if (isEInkDevice) 34.dp else 14.dp, bottom = 32.dp),
+                // On a Kompakt the rows stop short of the pager's own column, which starts where they do (below the
+                // header and the search), not over them.
+                Modifier.fillMaxSize()
+                    .onGloballyPositioned { listTop = it.positionInParent().y.roundToInt() }
+                    .verticalScroll(scroll).padding(start = 14.dp, end = 14.dp + ScrollbarColumn, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 22.dp else 0.dp),
             ) { SearchableSettings(query) {
                 if (query.isBlank()) AccountCard(gatewayName, gatewayUrl, info.userLabel, onCheckConnection)
@@ -1214,7 +1219,11 @@ internal fun SettingsView(
         // Below the window's buttons, which sit over this corner.
         VerticalScrollbar(
             scroll,
-            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = 4.dp, end = 2.dp),
+            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(
+                top = if (isEInkDevice) with(LocalDensity.current) { listTop.toDp() } else windowControlsHeight() + 4.dp,
+                bottom = 4.dp,
+                end = 2.dp,
+            ),
         )
     }
 }

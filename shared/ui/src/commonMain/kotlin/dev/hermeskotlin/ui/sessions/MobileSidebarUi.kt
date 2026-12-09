@@ -1,6 +1,10 @@
 package dev.hermeskotlin.ui.sessions
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Shape
+import dev.hermeskotlin.designsystem.onInverse
+import dev.hermeskotlin.designsystem.inverse
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -304,9 +308,9 @@ internal fun MobileBottomDock(
                     Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .clip(CircleShape)
-                        .background(Theme[colors][surface2], CircleShape)
-                        .border(1.dp, Theme[colors][stroke], CircleShape)
+                        .clip(DockShape())
+                        .background(Theme[colors][surface2], DockShape())
+                        .border(if (isEInkDevice) 2.dp else 1.dp, Theme[colors][stroke], DockShape())
                         .padding(3.dp)
                         .onPreviewKeyEvent { event ->
                             if (!isDesktop || event.type != KeyEventType.KeyDown ||
@@ -374,14 +378,17 @@ private fun DockTabButton(
     onLabelClipped: (Boolean) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val fg = Theme[colors][if (active) accentText else textSecondary]
-    val pillFill = if (active) Theme[colors][accentSoft] else Color.Transparent
+    // A Kompakt shows the current tab inverted, black with white marks: its strongest level without grey.
+    val eInk = isEInkDevice
+    val fg = Theme[colors][if (eInk && active) onInverse else if (active) accentText else textSecondary]
+    val pillFill = if (eInk && active) Theme[colors][inverse] else if (active) Theme[colors][accentSoft] else Color.Transparent
+    val tabShape = if (eInk) RoundedCornerShape(9.dp) else CircleShape
     val spoken = if (badge > 0) "$label, $badge" else label
     Box(
         Modifier
             .fillMaxSize()
-            .clip(CircleShape)
-            .background(pillFill, CircleShape)
+            .clip(tabShape)
+            .background(pillFill, tabShape)
             .handCursor()
             .focusRequester(focus)
             .clickable(interaction, indication = rememberHoverIndication(fg), role = Role.Tab, onClick = onClick)
@@ -420,9 +427,9 @@ private fun DockTabButton(
             Text(
                 label,
                 style = Theme[typography][caption].copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = if (eInk) 15.sp else 10.5.sp,
+                    lineHeight = if (eInk) 18.sp else 12.sp,
+                    fontWeight = if (eInk) FontWeight.Black else if (active) FontWeight.SemiBold else FontWeight.Medium,
                 ),
                 color = fg,
                 maxLines = 1,
@@ -445,9 +452,9 @@ private fun NewChatAccentFab(
     Box(
         modifier
             .then(if (expanded) Modifier.heightIn(min = MinTouchTarget) else Modifier.size(54.dp))
-            .glow(CircleShape, Shadow(radius = 12.dp, color = fill.copy(alpha = 0.38f), offset = DpOffset(0.dp, 3.dp)))
-            .clip(CircleShape)
-            .background(fill, CircleShape)
+            .glow(DockShape(), Shadow(radius = 12.dp, color = fill.copy(alpha = 0.38f), offset = DpOffset(0.dp, 3.dp)))
+            .clip(DockShape())
+            .background(fill, DockShape())
             .handCursor()
             .clickable(interaction, indication = rememberHoverIndication(Theme[colors][onAccent]), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = newChatLabel },
@@ -646,3 +653,6 @@ internal fun PriorityWaitingCard(
         content()
     }
 }
+
+/** The dock's and New chat's shape: a pill, or on a Kompakt the stock 12 dp rounded rectangle. */
+private fun DockShape(): Shape = if (isEInkDevice) RoundedCornerShape(12.dp) else CircleShape

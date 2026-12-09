@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.handCursor
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.components.DashedDivider
 import dev.hermeskotlin.designsystem.isEInkDevice
 
@@ -261,7 +262,7 @@ fun BotsRoster(
             modifier = Modifier.fillMaxSize(),
             state = list,
             // Room to scroll the last cards out from under the floating footer.
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = LocalFooterInset.current),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp + ScrollbarColumn, top = 4.dp, bottom = LocalFooterInset.current),
         ) {
             if (top != null) item(key = "top") { top() }
             // Row keys carry a ':', which no profile name has, so a bot named like a key can't collide.
