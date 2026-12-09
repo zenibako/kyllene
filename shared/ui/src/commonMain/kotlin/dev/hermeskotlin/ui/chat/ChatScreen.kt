@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.gateways.savedLabel
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.ui.PlatformBackHandler
 import dev.hermeskotlin.ui.ReleaseFocusWhenKeyboardPutAway
 import dev.hermeskotlin.ui.enterSends
@@ -1890,8 +1891,12 @@ internal fun TopBar(
     /** A long press on Sessions: the next chat needing the user. */
     onNextChat: (() -> Unit)? = null,
 ) {
+    // A Kompakt's bar: 64 dp, plain icons, a 21 sp Black title and the stock 3 dp black rule under it.
+    val eInk = isEInkDevice
+    Column(Modifier.fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().clearOfWindowControls().padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clearOfWindowControls()
+            .then(if (eInk) Modifier.heightIn(min = 64.dp).padding(start = 4.dp, end = 6.dp) else Modifier.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1901,7 +1906,11 @@ internal fun TopBar(
                 titleFace?.invoke()
                 Text(
                     title,
-                    style = Theme[typography][body].copy(fontWeight = FontWeight.SemiBold, lineHeight = 19.sp),
+                    style = if (eInk) {
+                        Theme[typography][body].copy(fontSize = 21.sp, fontWeight = FontWeight.Black, lineHeight = 25.sp)
+                    } else {
+                        Theme[typography][body].copy(fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
+                    },
                     color = Theme[colors][textColor],
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1917,6 +1926,8 @@ internal fun TopBar(
         Row(
             if (isDesktop) {
                 Modifier.padding(end = 12.dp)
+            } else if (eInk) {
+                Modifier
             } else {
                 Modifier
                     .clip(shape)
@@ -1940,6 +1951,8 @@ internal fun TopBar(
                 )
             }
         }
+    }
+    if (eInk) Box(Modifier.fillMaxWidth().height(3.dp).background(Theme[colors][textColor]))
     }
 }
 
@@ -4618,7 +4631,7 @@ private fun RunningSendSegments(mode: RunningSend, attachments: Boolean, enabled
 }
 
 /** The dock's shadow: soft and wide, a little below it, so it floats over the chat. */
-internal val DockShadow =Shadow(radius = 24.dp, color = Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 8.dp))
+internal val DockShadow =Shadow(radius = 24.dp, color = if (isEInkDevice) Color.Transparent else Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 8.dp))
 
 /** The composer's +. */
 @Composable

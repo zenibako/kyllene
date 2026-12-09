@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -2307,7 +2309,8 @@ private fun BottomBar(
 @Composable
 private fun NewChatPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = CircleShape
+    // A Kompakt's create action is a filled black rounded rectangle, not a pill.
+    val shape = if (isEInkDevice) RoundedCornerShape(12.dp) else CircleShape
     val fill = Theme[colors][accent]
     Box(
         modifier
@@ -2331,7 +2334,11 @@ private fun NewChatPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
             UnstyledIcon(Lucide.SquarePen, contentDescription = null, tint = Theme[colors][onAccent], modifier = Modifier.size(16.dp))
             Text(
                 stringResource(Res.string.sessions_new_chat),
-                style = Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                style = if (isEInkDevice) {
+                    Theme[typography][body].copy(fontSize = 21.sp, fontWeight = FontWeight.Black)
+                } else {
+                    Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                },
                 color = Theme[colors][onAccent],
                 maxLines = 1,
             )
@@ -3137,6 +3144,13 @@ internal fun SessionRow(
     /** Goes on the row's clickable node, as [SwipeRow]'s screen-reader actions must. */
     modifier: Modifier = Modifier,
 ) {
+    if (isEInkDevice && menu == null) {
+        // A Kompakt's lists set rows apart with a dashed line under each, not with spacing alone.
+        return Column {
+            SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
+            DashedDivider()
+        }
+    }
     if (menu == null) return SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
     var menuOpen by remember { mutableStateOf(false) }
     SessionRowContent(

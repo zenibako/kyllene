@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +179,7 @@ internal fun InputRequestPanel(
             .onFocusChanged { focusInside.value = it.hasFocus }
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
-            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.16f))
+            .then(if (isEInkDevice) Modifier else Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.16f)))
             .clip(shape)
             .background(Theme[colors][surface])
             .border(1.dp, ring, shape),
@@ -239,7 +240,7 @@ private fun RequestPill(request: InputRequest, more: String?, onRestore: () -> U
         Row(
             Modifier
                 .heightIn(min = MinTouchTarget)
-                .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.16f))
+                .then(if (isEInkDevice) Modifier else Modifier.shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.16f)))
                 .clip(CircleShape)
                 .background(Theme[colors][surface])
                 .border(1.dp, ring, CircleShape)
