@@ -16,3 +16,10 @@ internal actual val GeistMono = FontFamily(
     Font("geist_mono_regular.ttf", FontWeight.Normal),
     Font("geist_mono_medium.ttf", FontWeight.Medium),
 )
+
+internal actual val Lato = FontFamily(
+    Font("lato_regular.ttf", FontWeight.Normal),
+    Font("lato_semi_bold.ttf", FontWeight.Medium),
+    Font("lato_bold.ttf", FontWeight.Bold),
+    Font("lato_black.ttf", FontWeight.Black),
+)
