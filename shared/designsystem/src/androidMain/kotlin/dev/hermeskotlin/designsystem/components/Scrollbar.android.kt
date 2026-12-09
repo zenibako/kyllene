@@ -5,7 +5,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -57,7 +57,12 @@ actual fun VerticalScrollbar(state: ScrollState, modifier: Modifier) {
         }
     }
     KompaktPager(modifier, thumb) { direction ->
-        scope.launch { state.scrollBy(direction * state.viewportSize * PAGE) }
+        scope.launch {
+        state.scroll {
+            scrollBy(direction * state.viewportSize * PAGE)
+            withFrameNanos { }
+        }
+    }
     }
 }
 
@@ -103,7 +108,13 @@ private fun CoroutineScope.pageBy(state: LazyListState, direction: Int) = launch
     val info = state.layoutInfo
     val view = (info.viewportEndOffset - info.viewportStartOffset) * PAGE
     // In a reversed list a positive scroll moves toward the top of the screen.
-    state.scrollBy(if (info.reverseLayout) -direction * view else direction * view)
+    // Held as one scroll over the next frames, so a list that follows its end (a chat) sees the reader move away
+    // while the scroll is still in progress rather than pulling the view back down after it.
+    state.scroll {
+        scrollBy(if (info.reverseLayout) -direction * view else direction * view)
+        withFrameNanos { }
+        withFrameNanos { }
+    }
 }
 
 /** ▲, the pill track with its thumb, ▼; nothing while everything fits. Registers with [VolumePaging]. */

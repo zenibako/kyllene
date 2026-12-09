@@ -2426,7 +2426,8 @@ private fun Messages(
             state = listState,
             modifier = Modifier.fillMaxSize().nestedScroll(readBack)
                 .then(if (controlHaze != null) Modifier.hazeSource(controlHaze) else Modifier),
-            contentPadding = PaddingValues(start = side, end = side, top = 12.dp, bottom = 12.dp + bottomInset),
+            // On a Kompakt the pager column takes the right edge: the text stops short of it.
+            contentPadding = PaddingValues(start = side, end = side + if (isEInkDevice) 20.dp else 0.dp, top = 12.dp, bottom = 12.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else 20.dp, Alignment.Bottom),
         ) {
             // By kind, so a row scrolled off is reused for one of its own sort rather than rebuilt (a reply for a reply).

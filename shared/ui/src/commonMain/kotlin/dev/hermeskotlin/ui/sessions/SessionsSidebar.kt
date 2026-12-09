@@ -1895,10 +1895,13 @@ internal fun SubpageHeader(title: String, onBack: () -> Unit, subtitle: String? 
         val style = Theme[typography][if (maxWidth < 360.dp) titleStyle else display]
         // A desktop page beside the sidebar heads itself as a desktop window's toolbar does: Back, the title and
         // the actions on one line, so the page starts higher up.
-        if (isDesktop && maxWidth >= 360.dp) {
+        // A Kompakt's sub-screens take the same one-line bar: 64 dp, Back, the 25 sp Black title, the 3 dp rule.
+        val eInk = isEInkDevice
+        if (eInk || isDesktop && maxWidth >= 360.dp) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().clearOfWindowControls().padding(start = 4.dp, end = 8.dp, top = 6.dp),
+                    Modifier.fillMaxWidth().clearOfWindowControls()
+                        .then(if (eInk) Modifier.heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp) else Modifier.padding(start = 4.dp, end = 8.dp, top = 6.dp)),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1923,6 +1926,7 @@ internal fun SubpageHeader(title: String, onBack: () -> Unit, subtitle: String? 
                         content = actions,
                     )
                 }
+                if (eInk) Box(Modifier.fillMaxWidth().height(3.dp).background(Theme[colors][text]))
                 if (subtitle != null) {
                     Text(
                         subtitle,
@@ -3262,6 +3266,8 @@ private fun SessionRowContent(
                     selectionMode && checked -> Modifier
                         .background(Theme[colors][accentSoft], shape)
                         .border(1.dp, Theme[colors][accent].copy(alpha = 0.35f), shape)
+                    // E Ink has no grey to fill with: the open chat is outlined instead.
+                    selected && isEInkDevice -> Modifier.border(2.dp, Theme[colors][text], shape)
                     selected -> Modifier.background(Theme[colors][surface2], shape)
                     menuOpen -> Modifier.background(Theme[colors][text].copy(alpha = 0.08f), shape)
                     else -> Modifier
