@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.staticCompositionLocalOf
 import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -37,6 +38,12 @@ import com.composeunstyled.theme.Theme
 import dev.hermeskotlin.designsystem.LocalDesktopLayout
 import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.text
+
+/**
+ * Called when the reader pages a list with a Kompakt scrollbar's ▲/▼ or the volume keys, so a screen that follows
+ * its newest item (a chat) can count that as the reader moving, as it does a touch scroll.
+ */
+val LocalScrollbarPaging = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** A scrollbar to drag on the desktop, for a column scrolled with [state]; a phone scrolls by touch and shows none. */
 @Composable

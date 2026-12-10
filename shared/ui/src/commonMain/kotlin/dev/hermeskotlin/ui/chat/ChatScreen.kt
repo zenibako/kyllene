@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.gateways.savedLabel
+import dev.hermeskotlin.designsystem.components.LocalScrollbarPaging
 import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.ui.PlatformBackHandler
@@ -2540,18 +2541,21 @@ private fun Messages(
                 }
             }
         }
-        // Clear of the composer floating over the chat's end. Any press on it moves the list, even a click on its track.
-        VerticalScrollbar(
-            listState,
-            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = bottomInset + 4.dp, end = 2.dp)
-                .pointerInput(readUpTo) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) readerNavigated = true
+        // Clear of the composer floating over the chat's end. Any press on it moves the list, even a click on its track,
+        // and so does paging with its arrows or the volume keys.
+        CompositionLocalProvider(LocalScrollbarPaging provides { readerNavigated = true }) {
+            VerticalScrollbar(
+                listState,
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = bottomInset + 4.dp, end = 2.dp)
+                    .pointerInput(readUpTo) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) readerNavigated = true
+                            }
                         }
-                    }
-                },
-        )
+                    },
+            )
+        }
         AnimatedVisibility(
             visible = awayFromBottom,
             enter = fadeIn() + scaleIn(),

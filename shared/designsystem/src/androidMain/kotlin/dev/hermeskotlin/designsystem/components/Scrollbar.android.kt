@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,18 +91,26 @@ private fun LazyListState.thumb(): Thumb? {
     val first = items.first()
     val last = items.last()
     // Fractions of items cut off at each end, so the thumb moves smoothly within an item.
+    // Whether there is more to see comes from the list itself, so content padding (a chat's inset under the
+    // composer, a list's footer) still counts. The items only place the thumb.
+    val ends = pagerEnds(info.reverseLayout, canScrollForward, canScrollBackward) ?: return null
     val above = first.index + (info.viewportStartOffset - first.offset).coerceAtLeast(0) / first.size.coerceAtLeast(1).toFloat()
     val below = (total - 1 - last.index) + (last.offset + last.size - info.viewportEndOffset).coerceAtLeast(0) / last.size.coerceAtLeast(1).toFloat()
-    if (above <= 0.01f && below <= 0.01f) return null
     val shown = (total - above - below).coerceAtLeast(0.5f)
     val length = (shown / total).coerceIn(0.08f, 1f)
     val start = (above / total).coerceIn(0f, 1f - length)
     // A reversed list (a chat, newest at the bottom) counts its items from the bottom.
-    return if (info.reverseLayout) {
-        Thumb(1f - start - length, length, below > 0.01f, above > 0.01f)
-    } else {
-        Thumb(start, length, above > 0.01f, below > 0.01f)
-    }
+    val top = if (info.reverseLayout) 1f - start - length else start
+    return Thumb(top, length, ends.first, ends.second)
+}
+
+/**
+ * Whether ▲ and ▼ have somewhere to go, from which ways the list can scroll; null when it can't scroll at all.
+ * A reversed list's forward is up the screen.
+ */
+internal fun pagerEnds(reverse: Boolean, canScrollForward: Boolean, canScrollBackward: Boolean): Pair<Boolean, Boolean>? {
+    if (!canScrollForward && !canScrollBackward) return null
+    return if (reverse) canScrollForward to canScrollBackward else canScrollBackward to canScrollForward
 }
 
 private fun CoroutineScope.pageBy(state: LazyListState, direction: Int) = launch {
@@ -120,7 +129,9 @@ private fun CoroutineScope.pageBy(state: LazyListState, direction: Int) = launch
 /** ▲, the pill track with its thumb, ▼; nothing while everything fits. Registers with [VolumePaging]. */
 @Composable
 private fun KompaktPager(modifier: Modifier, thumb: Thumb?, page: (Int) -> Unit) {
-    val pager = remember { VolumePaging.Pager(page) }
+    val onPaged = LocalScrollbarPaging.current
+    val current by rememberUpdatedState { direction: Int -> onPaged(); page(direction) }
+    val pager = remember { VolumePaging.Pager { current(it) } }
     DisposableEffect(pager) {
         VolumePaging.add(pager)
         onDispose { VolumePaging.remove(pager) }
@@ -141,7 +152,7 @@ private fun KompaktPager(modifier: Modifier, thumb: Thumb?, page: (Int) -> Unit)
             Modifier.align(Alignment.TopEnd).fillMaxHeight().width(ARROW_TARGET).padding(vertical = 2.dp).clearAndSetSemantics {},
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Arrow(up = true, enabled = thumb.canUp) { page(-1) }
+            Arrow(up = true, enabled = thumb.canUp) { current(-1) }
             BoxWithConstraints(Modifier.weight(1f).width(TRACK).padding(vertical = 4.dp)) {
                 val shape = RoundedCornerShape(TRACK / 2)
                 Box(Modifier.matchParentSize().background(Color.White, shape).border(1.dp, Color.Black, shape))
@@ -153,7 +164,7 @@ private fun KompaktPager(modifier: Modifier, thumb: Thumb?, page: (Int) -> Unit)
                         .background(Color.Black, shape),
                 )
             }
-            Arrow(up = false, enabled = thumb.canDown) { page(1) }
+            Arrow(up = false, enabled = thumb.canDown) { current(1) }
         }
     }
 }
