@@ -160,22 +160,23 @@ class HeraldActivity : FragmentActivity() {
 
     // On a Kompakt, volume up and down page the list or chat on screen, as the stock apps' lists page; with nothing
     // to page they change the volume. The key-up is kept too, so the volume doesn't move as well.
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (isEInkDevice) {
-            val direction = when (event.keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP -> -1
-                KeyEvent.KEYCODE_VOLUME_DOWN -> 1
-                else -> 0
-            }
-            if (direction != 0) {
-                if (event.action == KeyEvent.ACTION_DOWN) {
-                    if (VolumePaging.page(direction)) return true
-                } else if (VolumePaging.hasPager()) {
-                    return true
-                }
-            }
-        }
-        return super.dispatchKeyEvent(event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val direction = volumeDirection(keyCode)
+        if (direction != 0 && VolumePaging.page(direction)) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeDirection(keyCode) != 0 && VolumePaging.hasPager()) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    /** -1 for volume up, 1 for volume down on a Kompakt; 0 for any other key, or on any other phone. */
+    private fun volumeDirection(keyCode: Int): Int = when {
+        !isEInkDevice -> 0
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP -> -1
+        keyCode == KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+        else -> 0
     }
 
     override fun onNewIntent(intent: Intent) {
