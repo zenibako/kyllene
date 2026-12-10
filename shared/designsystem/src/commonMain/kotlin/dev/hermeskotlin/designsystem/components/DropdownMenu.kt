@@ -1,6 +1,9 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -134,10 +137,12 @@ fun DropdownMenu(
                     .widthIn(min = 200.dp, max = 280.dp)
                     // As wide as the widest row, so every row can fill it and take a tap anywhere across.
                     .width(IntrinsicSize.Max)
-                    .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f))
+                    // No shadows on E Ink.
+                    .then(if (isEInkDevice) Modifier else Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.20f)))
                     .clip(shape)
                     .background(Theme[colors][surfaceElevated])
-                    .border(1.dp, Theme[colors][stroke], shape)
+                    // E Ink: the stock apps' 2 dp black outline on white.
+                    .border(if (isEInkDevice) 2.dp else 1.dp, Theme[colors][stroke], shape)
                     // The panel stops at the room on screen (or maxHeight) and scrolls past it: the library
                     // lays every row out and clips the rest, so rows past the edge couldn't be reached.
                     // The rows stay the panel's own children, so arrow keys still move between them.
@@ -166,8 +171,9 @@ fun DropdownMenu(
                     }
                     .verticalScroll(scroll)
                     .padding(vertical = 4.dp),
-                enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                exit = fadeOut() + scaleOut(targetScale = 0.92f),
+                // E Ink: the menu is there or not, in one refresh.
+                enter = if (isEInkDevice) EnterTransition.None else fadeIn() + scaleIn(initialScale = 0.92f),
+                exit = if (isEInkDevice) ExitTransition.None else fadeOut() + scaleOut(targetScale = 0.92f),
             ) { items() }
         },
         anchor,
@@ -232,7 +238,7 @@ fun DropdownMenuPanelScope.MenuChoice(
             UnstyledIcon(icon, contentDescription = null, tint = Theme[colors][textSecondary], modifier = Modifier.size(row.icon))
             Text(
                 text,
-                style = Theme[typography][row.style].copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                style = Theme[typography][row.style].copy(fontWeight = if (selected) (if (isEInkDevice) FontWeight.Black else FontWeight.SemiBold) else if (isEInkDevice) FontWeight.Medium else FontWeight.Normal),
                 color = Theme[colors][textColor],
                 singleLine = true,
                 overflow = TextOverflow.Ellipsis,

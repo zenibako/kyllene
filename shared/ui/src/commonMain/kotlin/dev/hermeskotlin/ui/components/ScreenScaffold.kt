@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.components
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,7 @@ fun ScreenScaffold(content: @Composable ColumnScope.() -> Unit) {
                 .fillMaxWidth()
                 .verticalScroll(scroll)
                 // Room at the end for a last button's glow, which reaches about 24dp below it.
-                .padding(start = 22.dp, end = 22.dp, top = 36.dp, bottom = 28.dp),
+                .padding(start = 22.dp, end = 22.dp + ScrollbarColumn, top = 36.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
             content = content,
         )

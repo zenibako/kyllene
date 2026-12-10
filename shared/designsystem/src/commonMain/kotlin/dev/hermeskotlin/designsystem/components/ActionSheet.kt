@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.AnimatedVisibility
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -170,7 +171,8 @@ fun MenuPanel(modifier: Modifier = Modifier, minWidth: Dp = 220.dp, content: @Co
                 .widthIn(min = minWidth, max = 300.dp)
                 .width(IntrinsicSize.Max)
                 .heightIn(max = (window - MENU_MARGIN * 2).coerceAtLeast(120.dp))
-                .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.22f))
+                // No shadows on E Ink.
+                .then(if (isEInkDevice) Modifier else Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.22f)))
                 .clip(shape)
                 .background(Theme[colors][surfaceElevated])
                 .border(1.dp, Theme[colors][stroke], shape)

@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.assistant
 
 import androidx.compose.animation.core.animateFloatAsState
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -88,7 +89,8 @@ internal fun MessengerEdge(model: AssistantPanelModel, modifier: Modifier = Modi
 
     val phase = remember { mutableFloatStateOf(0f) }
     val currentSpeed by rememberUpdatedState(speed)
-    LaunchedEffect(Unit) {
+    // E Ink: the edge stands still; a frame loop would redraw the panel without end.
+    if (!isEInkDevice) LaunchedEffect(Unit) {
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->

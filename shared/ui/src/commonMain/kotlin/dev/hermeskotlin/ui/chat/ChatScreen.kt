@@ -1,6 +1,9 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.gateways.savedLabel
+import dev.hermeskotlin.designsystem.components.LocalScrollbarPaging
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.ui.PlatformBackHandler
 import dev.hermeskotlin.ui.ReleaseFocusWhenKeyboardPutAway
 import dev.hermeskotlin.ui.enterSends
@@ -1178,7 +1181,8 @@ internal fun ChatView(
             // The list keeps the open composer's height below the last message, so folding it doesn't move the end
             // and undo the fold; only the jump button and the pet follow the composer's real height.
             var composerShrink by remember { mutableIntStateOf(0) }
-            val listInset = with(LocalDensity.current) { (dockHeight + composerShrink).toDp() }
+            // A Kompakt's composer stays folded instead of folding with the scroll, so its list ends at the real height.
+            val listInset = with(LocalDensity.current) { (dockHeight + if (isEInkDevice) 0 else composerShrink).toDp() }
             val hazeState = rememberHazeState()
             val controlHaze = if (isDesktop) null else rememberHazeState()
             // Comments wait in the composer, so the selection menus offer them only while it shows.
@@ -1890,8 +1894,12 @@ internal fun TopBar(
     /** A long press on Sessions: the next chat needing the user. */
     onNextChat: (() -> Unit)? = null,
 ) {
+    // A Kompakt's bar: 64 dp, plain icons, a 21 sp Black title and the stock 3 dp black rule under it.
+    val eInk = isEInkDevice
+    Column(Modifier.fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().clearOfWindowControls().padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clearOfWindowControls()
+            .then(if (eInk) Modifier.heightIn(min = 64.dp).padding(start = 4.dp, end = 6.dp) else Modifier.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1901,7 +1909,11 @@ internal fun TopBar(
                 titleFace?.invoke()
                 Text(
                     title,
-                    style = Theme[typography][body].copy(fontWeight = FontWeight.SemiBold, lineHeight = 19.sp),
+                    style = if (eInk) {
+                        Theme[typography][body].copy(fontSize = 21.sp, fontWeight = FontWeight.Black, lineHeight = 25.sp)
+                    } else {
+                        Theme[typography][body].copy(fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
+                    },
                     color = Theme[colors][textColor],
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1917,6 +1929,8 @@ internal fun TopBar(
         Row(
             if (isDesktop) {
                 Modifier.padding(end = 12.dp)
+            } else if (eInk) {
+                Modifier
             } else {
                 Modifier
                     .clip(shape)
@@ -1940,6 +1954,8 @@ internal fun TopBar(
                 )
             }
         }
+    }
+    if (eInk) Box(Modifier.fillMaxWidth().height(3.dp).background(Theme[colors][textColor]))
     }
 }
 
@@ -2413,8 +2429,10 @@ private fun Messages(
             state = listState,
             modifier = Modifier.fillMaxSize().nestedScroll(readBack)
                 .then(if (controlHaze != null) Modifier.hazeSource(controlHaze) else Modifier),
-            contentPadding = PaddingValues(start = side, end = side, top = 12.dp, bottom = 12.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else 20.dp, Alignment.Bottom),
+            // On a Kompakt the pager column takes the right edge: the text stops short of it.
+            contentPadding = PaddingValues(start = side, end = side + ScrollbarColumn, top = if (isEInkDevice) 8.dp else 12.dp, bottom = 12.dp + bottomInset),
+            // A Kompakt keeps messages 10 dp apart: its outlines and rules already part them, and paper is short.
+            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else if (isEInkDevice) 10.dp else 20.dp, Alignment.Bottom),
         ) {
             // By kind, so a row scrolled off is reused for one of its own sort rather than rebuilt (a reply for a reply).
             itemsIndexed(messages, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { index, message ->
@@ -2434,7 +2452,8 @@ private fun Messages(
                     val foundOutline = if (message.key == found) {
                         Modifier.drawWithContent {
                             drawContent()
-                            val out = 6.dp.toPx()
+                            // E Ink: items are 10 dp apart, so the ring stays 4 dp out to leave white either side.
+                            val out = (if (isEInkDevice) 4.dp else 6.dp).toPx()
                             drawRoundRect(
                                 foundColor,
                                 topLeft = Offset(-out, -out),
@@ -2522,18 +2541,21 @@ private fun Messages(
                 }
             }
         }
-        // Clear of the composer floating over the chat's end. Any press on it moves the list, even a click on its track.
-        VerticalScrollbar(
-            listState,
-            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = bottomInset + 4.dp, end = 2.dp)
-                .pointerInput(readUpTo) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) readerNavigated = true
+        // Clear of the composer floating over the chat's end. Any press on it moves the list, even a click on its track,
+        // and so does paging with its arrows or the volume keys.
+        CompositionLocalProvider(LocalScrollbarPaging provides { readerNavigated = true }) {
+            VerticalScrollbar(
+                listState,
+                Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = bottomInset + 4.dp, end = 2.dp)
+                    .pointerInput(readUpTo) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) readerNavigated = true
+                            }
                         }
-                    }
-                },
-        )
+                    },
+            )
+        }
         AnimatedVisibility(
             visible = awayFromBottom,
             enter = fadeIn() + scaleIn(),
@@ -2993,7 +3015,14 @@ internal fun UserBubble(
                                 .clip(shape)
                                 .background(Theme[colors][if (waiting) accentSoft else userBubble], shape)
                                 // The prompt being edited is outlined in the text color, which shows on the accent fill.
-                                .then(if (editing) Modifier.border(2.dp, Theme[colors][textColor], shape) else Modifier)
+                                .then(
+                                    when {
+                                        // A Kompakt: white with the stock 2 dp outline, 3.5 dp while it's being edited.
+                                        isEInkDevice -> Modifier.border(if (editing) 3.5.dp else 2.dp, Theme[colors][textColor], shape)
+                                        editing -> Modifier.border(2.dp, Theme[colors][textColor], shape)
+                                        else -> Modifier
+                                    },
+                                )
                                 .then(
                                     // A desktop's way to the same actions: a right-click, which leaves a drag to select
                                     // the text as it does in a reply. A phone keeps its long-press.
@@ -3085,7 +3114,8 @@ internal fun UserBubble(
 @Composable
 internal fun userBubbleShape(): RoundedCornerShape {
     val round = Theme[radii][radiusLarge]
-    return RoundedCornerShape(topStart = round, topEnd = round, bottomEnd = Theme[radii][radiusXSmall], bottomStart = round)
+    // A Kompakt's sent message has one square corner as its tail, as the stock Messages app draws it.
+    return RoundedCornerShape(topStart = round, topEnd = round, bottomEnd = if (isEInkDevice) 0.dp else Theme[radii][radiusXSmall], bottomStart = round)
 }
 
 /** How much of the row a prompt's bubble may take. */
@@ -3337,7 +3367,7 @@ internal fun AssistantReply(
         Modifier.fillMaxWidth()
             .then(if (isDesktop) Modifier.hoverable(hover) else Modifier)
             .then(if (canMenu) Modifier.onSecondaryPress(unless = { selection.hasSelection }) { contextMenuOpen = true } else Modifier),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isEInkDevice) 6.dp else 10.dp),
     ) {
         ReplyHeader(message.timestamp.takeUnless { message.streaming })
         // What's happening now is said once, above the composer; the reply keeps only what it's made of.
@@ -3718,7 +3748,7 @@ private fun SlashSuggestions(
             backgroundColor(page)
         }
     }
-    ScrollbarBox(list, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp)) { LazyColumn(
+    ScrollbarBox(list, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)) { LazyColumn(
         Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp)
@@ -3789,7 +3819,7 @@ internal fun SuggestedReplyChip(text: String, hazeState: HazeState?, onUse: () -
     }
     Row(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(
                 shape,
@@ -3901,7 +3931,7 @@ internal fun MentionSuggestions(
     }
     Column(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(
                 shape,
@@ -4137,7 +4167,7 @@ private fun NoticeBanner(notice: GatewayNotice, onDismiss: (String) -> Unit) {
 
 @Composable
 private fun Banner(message: String, actionLabel: String?, onAction: () -> Unit, icon: ImageVector? = null, tint: Color? = null) {
-    Surface(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()) {
+    Surface(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (isEInkDevice) 8.dp else 4.dp).fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // A problem by default; [icon] says it's a state instead.
             UnstyledIcon(
@@ -4261,10 +4291,13 @@ private fun Composer(
         snapshotFlow {
             val nearEnd = fold.nearEnd(range)
             // A desktop keeps it open: the window has the room, and its chat apps don't fold the box being typed in.
-            nearEnd to if (isDesktop || fold.heldOpen || focused || busyNow) 1f else nearEnd
+            // A Kompakt keeps it folded to its line over a conversation until tapped or written in: the open box
+            // and its row of buttons would take a fifth of the page from the reading.
+            val folded = if (isEInkDevice && fold.list != null) 0f else nearEnd
+            nearEnd to if (isDesktop || fold.heldOpen || focused || busyNow) 1f else folded
         }.collectLatest { (nearEnd, target) ->
             // At the end it's open anyway; scrolling up from there folds it again.
-            if (nearEnd >= 1f) fold.heldOpen = false
+            if (nearEnd >= 1f && !isEInkDevice) fold.heldOpen = false
             if (abs(target - open.value) > 0.2f) open.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) else open.snapTo(target)
         }
     }
@@ -4391,8 +4424,19 @@ private fun Composer(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            // A Kompakt's compose bar sits flush at the bottom on solid paper under a rule, as in stock Messages:
+            // nothing of the chat shows around or below it.
+            .then(
+                if (isEInkDevice) {
+                    Modifier
+                        .background(Color.White)
+                        .drawBehind { drawRect(Color.Black, size = Size(size.width, 2.dp.toPx())) }
+                } else {
+                    Modifier
+                },
+            )
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)
+            .padding(start = 12.dp, end = 12.dp, top = if (isEInkDevice) 8.dp else 6.dp, bottom = if (isEInkDevice) 8.dp else 10.dp)
             .onSizeChanged { onShrink((openHeight[0] - it.height).coerceAtLeast(0)) }
             // The dock floats over the chat on a soft shadow.
             .dropShadow(shape, DockShadow)
@@ -4618,7 +4662,7 @@ private fun RunningSendSegments(mode: RunningSend, attachments: Boolean, enabled
 }
 
 /** The dock's shadow: soft and wide, a little below it, so it floats over the chat. */
-internal val DockShadow =Shadow(radius = 24.dp, color = Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 8.dp))
+internal val DockShadow =Shadow(radius = 24.dp, color = if (isEInkDevice) Color.Transparent else Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 8.dp))
 
 /** The composer's +. */
 @Composable

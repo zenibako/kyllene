@@ -30,6 +30,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.hermeskotlin.android.HeraldActivity
+import dev.hermeskotlin.android.stillRecomposer
 import dev.hermeskotlin.android.notify.AppVisibility
 import dev.hermeskotlin.android.notify.ChatNotifications
 import dev.hermeskotlin.core.bots.BotsApi
@@ -103,6 +104,8 @@ class HeraldAssistSession(context: Context) :
         setViewTreeSavedStateRegistryOwner(this@HeraldAssistSession)
         setViewTreeViewModelStoreOwner(this@HeraldAssistSession)
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@HeraldAssistSession))
+        // E Ink: the panel's animations take no time either, as in the app.
+        stillRecomposer()?.let(::setParentCompositionContext)
         setContent {
             AssistantPanel(
                 model = model,

@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.settings
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 
 import androidx.compose.foundation.Image
@@ -179,6 +181,7 @@ import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.components.BottomSheet
 import dev.hermeskotlin.designsystem.components.Button
 import dev.hermeskotlin.designsystem.components.VerticalScrollbar
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import androidx.compose.foundation.layout.fillMaxHeight
 import dev.hermeskotlin.designsystem.components.ButtonSize
 import dev.hermeskotlin.designsystem.components.ButtonVariant
@@ -567,6 +570,7 @@ internal fun SettingsView(
         // New words show their matches from the top, not part way down where the page was scrolled to.
         LaunchedEffect(search, scroll) { snapshotFlow { search.text.toString() }.drop(1).collect { scroll.scrollTo(0) } }
         val focus = LocalFocusManager.current
+        var listTop by remember { mutableStateOf(0) }
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             SubpageHeader(stringResource(Res.string.common_settings), onBack = onBack)
             TextField(
@@ -580,37 +584,44 @@ internal fun SettingsView(
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
             )
             Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 14.dp, end = 14.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 22.dp else 0.dp),
+                // On a Kompakt the rows stop short of the pager's own column, which starts where they do (below the
+                // header and the search), not over them.
+                Modifier.fillMaxSize()
+                    .onGloballyPositioned { listTop = it.positionInParent().y.roundToInt() }
+                    .verticalScroll(scroll).padding(start = 14.dp, end = 14.dp + ScrollbarColumn, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) (if (isEInkDevice) 14.dp else 22.dp) else 0.dp),
             ) { SearchableSettings(query) {
                 if (query.isBlank()) AccountCard(gatewayName, gatewayUrl, info.userLabel, onCheckConnection)
 
                 Section(stringResource(Res.string.settings_section_appearance)) {
-                    Field(stringResource(Res.string.settings_theme)) {
-                        // The control takes its labels as a plain lambda, so the words are resolved first.
-                        val themeLabels = ThemeMode.entries.associateWith { themeModeLabel(it) }
-                        SegmentedControl(
-                            options = ThemeMode.entries,
-                            selected = settings.theme,
-                            onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
-                            optionLabel = { themeLabels.getValue(it) },
-                            optionIcon = {
-                                when (it) {
-                                    ThemeMode.System -> if (isDesktop) Lucide.Monitor else Lucide.Smartphone
-                                    ThemeMode.Light -> Lucide.Sun
-                                    ThemeMode.Dark -> Lucide.Moon
-                                }
-                            },
-                        )
+                    // A Kompakt draws black on white whatever these say, so it leaves them out.
+                    if (!isEInkDevice) {
+                        Field(stringResource(Res.string.settings_theme)) {
+                            // The control takes its labels as a plain lambda, so the words are resolved first.
+                            val themeLabels = ThemeMode.entries.associateWith { themeModeLabel(it) }
+                            SegmentedControl(
+                                options = ThemeMode.entries,
+                                selected = settings.theme,
+                                onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
+                                optionLabel = { themeLabels.getValue(it) },
+                                optionIcon = {
+                                    when (it) {
+                                        ThemeMode.System -> if (isDesktop) Lucide.Monitor else Lucide.Smartphone
+                                        ThemeMode.Light -> Lucide.Sun
+                                        ThemeMode.Dark -> Lucide.Moon
+                                    }
+                                },
+                            )
+                        }
+                        Divider()
+                        Field(stringResource(Res.string.settings_accent), detail = stringResource(Res.string.settings_accent_detail)) {
+                            AccentPicker(
+                                selected = AccentPalette.named(settings.accent),
+                                onSelect = { palette -> onUpdate { it.copy(accent = palette.name) } },
+                            )
+                        }
+                        Divider()
                     }
-                    Divider()
-                    Field(stringResource(Res.string.settings_accent), detail = stringResource(Res.string.settings_accent_detail)) {
-                        AccentPicker(
-                            selected = AccentPalette.named(settings.accent),
-                            onSelect = { palette -> onUpdate { it.copy(accent = palette.name) } },
-                        )
-                    }
-                    Divider()
                     // The launcher's icon is the phone's; the desktop keeps Herald's own.
                     if (!isDesktop) NavRow(title = stringResource(Res.string.settings_app_icon), detail = stringResource(appIcon.labelRes), icon = Lucide.LayoutGrid, onClick = onOpenAppIcon)
                     if (!isDesktop) Divider()
@@ -621,20 +632,22 @@ internal fun SettingsView(
                         onClick = onOpenLanguage,
                     )
                     Divider()
-                    SwitchRow(
-                        title = stringResource(Res.string.settings_pure_black),
-                        detail = stringResource(Res.string.settings_pure_black_detail),
-                        checked = settings.pureBlack,
-                        onCheckedChange = { on -> onUpdate { it.copy(pureBlack = on) } },
-                    )
-                    Divider()
-                    SwitchRow(
-                        title = stringResource(Res.string.settings_glow),
-                        detail = stringResource(Res.string.settings_glow_detail),
-                        checked = settings.glow,
-                        onCheckedChange = { on -> onUpdate { it.copy(glow = on) } },
-                    )
-                    Divider()
+                    if (!isEInkDevice) {
+                        SwitchRow(
+                            title = stringResource(Res.string.settings_pure_black),
+                            detail = stringResource(Res.string.settings_pure_black_detail),
+                            checked = settings.pureBlack,
+                            onCheckedChange = { on -> onUpdate { it.copy(pureBlack = on) } },
+                        )
+                        Divider()
+                        SwitchRow(
+                            title = stringResource(Res.string.settings_glow),
+                            detail = stringResource(Res.string.settings_glow_detail),
+                            checked = settings.glow,
+                            onCheckedChange = { on -> onUpdate { it.copy(glow = on) } },
+                        )
+                        Divider()
+                    }
                     Field(stringResource(Res.string.settings_text_size), detail = if (isDesktop) stringResource(Res.string.settings_text_size_desktop_detail) else stringResource(Res.string.settings_text_size_detail)) {
                         TextSizeSlider(settings.textSize, onSelect = { size -> onUpdate { it.copy(textSize = size) } })
                     }
@@ -1206,7 +1219,11 @@ internal fun SettingsView(
         // Below the window's buttons, which sit over this corner.
         VerticalScrollbar(
             scroll,
-            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = windowControlsHeight() + 4.dp, bottom = 4.dp, end = 2.dp),
+            Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(
+                top = if (isEInkDevice) with(LocalDensity.current) { listTop.toDp() } else windowControlsHeight() + 4.dp,
+                bottom = 4.dp,
+                end = 2.dp,
+            ),
         )
     }
 }
@@ -1435,9 +1452,10 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
             .padding(bottom = if (searching) 22.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // A Kompakt's section headers are the stock 21 sp Black, in sentence case.
         Text(
-            title.uppercase(),
-            style = Theme[typography][eyebrow],
+            if (isEInkDevice) title else title.uppercase(),
+            style = if (isEInkDevice) Theme[typography][eyebrow].copy(fontSize = 21.sp, lineHeight = 25.sp) else Theme[typography][eyebrow],
             color = Theme[colors][textTertiary],
             // Spoken as written, not spelled out in capitals.
             modifier = Modifier.padding(start = 6.dp).semantics {
@@ -1445,9 +1463,16 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
                 contentDescription = title
             },
         )
-        Surface(Modifier.fillMaxWidth()) {
+        // A Kompakt lists the rows on the page, ruled by dashed lines, not in an outlined card.
+        if (isEInkDevice) {
             CompositionLocalProvider(LocalSettingsQuery provides if (whole) "" else query) {
-                Column(Modifier.onSizeChanged { empty = it.height == 0 }, content = content)
+                Column(Modifier.fillMaxWidth().onSizeChanged { empty = it.height == 0 }, content = content)
+            }
+        } else {
+        Surface(Modifier.fillMaxWidth()) {
+                CompositionLocalProvider(LocalSettingsQuery provides if (whole) "" else query) {
+                    Column(Modifier.onSizeChanged { empty = it.height == 0 }, content = content)
+                }
             }
         }
     }
@@ -1530,6 +1555,8 @@ private val SECTION_NAV_TOP = 72.dp
 internal fun Divider() {
     // Searching, the rows that are left stand alone; a rule would mark where hidden ones were.
     if (LocalSettingsQuery.current.isNotBlank()) return
+    // A Kompakt's settings rows are set apart by the stock dashed line, from the text start to the edge.
+    if (isEInkDevice) return DashedDivider(start = 14.dp)
     Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
 }
 

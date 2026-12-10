@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.calls
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,8 @@ import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.MicOff
 import com.composables.icons.lucide.Phone
 import com.composables.icons.lucide.PhoneOff
+import dev.hermeskotlin.designsystem.appScheme
+import dev.hermeskotlin.designsystem.appTheme
 import dev.hermeskotlin.designsystem.surface3
 import dev.hermeskotlin.ui.voice.CallAudioOutputButton
 import dev.hermeskotlin.ui.voice.VoicePhase
@@ -62,7 +66,6 @@ import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.components.Toast
 import dev.hermeskotlin.designsystem.danger
 import dev.hermeskotlin.designsystem.display
-import dev.hermeskotlin.designsystem.hermesTheme
 import dev.hermeskotlin.designsystem.label
 import dev.hermeskotlin.designsystem.onAccent
 import dev.hermeskotlin.designsystem.text
@@ -81,7 +84,7 @@ import org.koin.compose.koinInject
 fun IncomingCallScreen(caller: String, why: String, onAnswer: () -> Unit, onDecline: () -> Unit) {
     val settings = koinInject<SettingsStore>().settings.collectAsState().value ?: return
     val palette = AccentPalette.named(settings.accent)
-    hermesTheme(palette)(if (settings.pureBlack) PureBlack else ColorScheme.Dark) {
+    appTheme(palette)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
         CompositionLocalProvider(LocalAccentPalette provides palette) {
             ProvideAppWords { IncomingCallView(caller, why, onAnswer, onDecline) }
         }
@@ -123,11 +126,15 @@ internal fun IncomingCallView(caller: String, why: String, onAnswer: () -> Unit,
 @Composable
 private fun CallButton(name: String, icon: ImageVector, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        // E Ink: a neutral button's fill is white, so it gets an outline and a black icon instead.
+        val neutral = isEInkDevice && color == Theme[colors][surface3]
         Box(
-            Modifier.size(72.dp).clip(CircleShape).background(color).clickable(role = Role.Button, onClick = onClick),
+            Modifier.size(72.dp).clip(CircleShape).background(color)
+                .then(if (neutral) Modifier.border(2.dp, Theme[colors][text], CircleShape) else Modifier)
+                .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            UnstyledIcon(icon, contentDescription = name, tint = Theme[colors][onAccent], modifier = Modifier.size(30.dp))
+            UnstyledIcon(icon, contentDescription = name, tint = Theme[colors][if (neutral) text else onAccent], modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(10.dp))
         Text(name, style = Theme[typography][label], color = Theme[colors][text], textAlign = TextAlign.Center)
@@ -151,7 +158,7 @@ fun InCallScreen(model: PhoneCallModel) {
             delay(1_000)
         }
     }
-    hermesTheme(palette)(if (settings.pureBlack) PureBlack else ColorScheme.Dark) {
+    appTheme(palette)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
         CompositionLocalProvider(LocalAccentPalette provides palette) {
             ProvideAppWords { InCallView(state, seconds, onMute = model::toggleMute, onEnd = model::hangUp) }
         }

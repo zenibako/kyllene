@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.assistant
 
 import dev.hermeskotlin.ui.ReleaseFocusWhenKeyboardPutAway
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,6 +77,8 @@ import dev.hermeskotlin.core.chat.InputRequest
 import dev.hermeskotlin.core.connection.ConnectionState
 import dev.hermeskotlin.core.settings.SettingsStore
 import dev.hermeskotlin.core.settings.ThemeMode
+import dev.hermeskotlin.designsystem.appScheme
+import dev.hermeskotlin.designsystem.appTheme
 import dev.hermeskotlin.designsystem.AccentPalette
 import dev.hermeskotlin.designsystem.LocalAccentPalette
 import dev.hermeskotlin.designsystem.PureBlack
@@ -98,7 +101,6 @@ import dev.hermeskotlin.designsystem.components.MarkdownText
 import dev.hermeskotlin.designsystem.components.Spinner
 import dev.hermeskotlin.designsystem.components.halo
 import dev.hermeskotlin.designsystem.danger
-import dev.hermeskotlin.designsystem.hermesTheme
 import dev.hermeskotlin.designsystem.label
 import dev.hermeskotlin.designsystem.onUserBubble
 import dev.hermeskotlin.designsystem.radii
@@ -174,12 +176,12 @@ fun AssistantPanel(
     }
     val density = LocalDensity.current
     val palette = AccentPalette.named(settings.accent)
-    hermesTheme(palette)(scheme) {
+    appTheme(palette)(appScheme(scheme)) {
         CompositionLocalProvider(
             LocalAccentPalette provides palette,
             LocalAppSettings provides settings,
             LocalCodeWrap provides settings.wrapCode,
-            LocalGlow provides settings.glow,
+            LocalGlow provides (settings.glow && !isEInkDevice),
             LocalDensity provides Density(density.density, density.fontScale * settings.textSize.scale),
         ) {
             ProvideAppWords { Panel(model, microphoneAllowed, onOpenHerald, onAllowMicrophone, onOpenScreenSettings, onClose) }

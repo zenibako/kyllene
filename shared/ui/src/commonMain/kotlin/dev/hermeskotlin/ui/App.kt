@@ -37,13 +37,15 @@ import com.composeunstyled.theme.Theme
 import dev.hermeskotlin.core.settings.AppSettings
 import dev.hermeskotlin.core.settings.SettingsStore
 import dev.hermeskotlin.core.settings.ThemeMode
+import dev.hermeskotlin.designsystem.isEInkDevice
+import dev.hermeskotlin.designsystem.appScheme
+import dev.hermeskotlin.designsystem.appTheme
 import dev.hermeskotlin.designsystem.AccentPalette
 import dev.hermeskotlin.designsystem.LocalAccentPalette
 import dev.hermeskotlin.designsystem.LocalDesktopLayout
 import dev.hermeskotlin.designsystem.LocalDesignWords
 import dev.hermeskotlin.ui.components.rememberDesignWords
 import dev.hermeskotlin.designsystem.PureBlack
-import dev.hermeskotlin.designsystem.hermesTheme
 import dev.hermeskotlin.designsystem.components.LocalCodeWrap
 import dev.hermeskotlin.designsystem.components.LocalGlow
 import dev.hermeskotlin.designsystem.components.LocalOpenModals
@@ -174,7 +176,8 @@ fun App(
     TimeWords.current = rememberTimeWords()
     val settings = settingsStore.settings.collectAsStateWithLifecycle().value ?: return
     if (isDesktop) EndVoiceWithSession(onSessionEnded)
-    val dark = isDark(settings)
+    // A Kompakt's E Ink theme is light whatever the system setting says.
+    val dark = isDark(settings) && !isEInkDevice
     LaunchedEffect(dark) { onDarkTheme(dark) }
     val density = LocalDensity.current
     val palette = AccentPalette.named(settings.accent)
@@ -184,14 +187,14 @@ fun App(
         settingsStore.update { it.copy(zoom = zoom) }
         true
     }
-    ProvideAppLanguage(settings.language) { hermesTheme(palette)(schemeFor(settings, dark)) {
+    ProvideAppLanguage(settings.language) { appTheme(palette)(appScheme(schemeFor(settings, dark))) {
         val ground = Theme[colors][background]
         LaunchedEffect(ground) { onBackground(ground) }
         CompositionLocalProvider(
             LocalAccentPalette provides palette,
             LocalAppSettings provides settings,
             LocalCodeWrap provides settings.wrapCode,
-            LocalGlow provides settings.glow,
+            LocalGlow provides (settings.glow && !isEInkDevice),
             LocalAppVersion provides appVersion,
             LocalUpdateOffer provides rememberUpdateOffer(releasesRepo, appVersion, settings.checkForUpdates),
             LocalSupportOffer provides rememberSupportOffer(),
@@ -294,14 +297,14 @@ fun HeraldTheme(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     // Each window's own count of its open dialogs.
     val modals = remember { OpenModals() }
-    ProvideAppLanguage(settings.language) { hermesTheme(palette)(schemeFor(settings, isDark(settings))) {
+    ProvideAppLanguage(settings.language) { appTheme(palette)(appScheme(schemeFor(settings, isDark(settings)))) {
         // As the app's own window has them: text size, code wrap, glow and the desktop's layout. The zoom is the
         // caller's to put under its title bar.
         CompositionLocalProvider(
             LocalAccentPalette provides palette,
             LocalAppSettings provides settings,
             LocalCodeWrap provides settings.wrapCode,
-            LocalGlow provides settings.glow,
+            LocalGlow provides (settings.glow && !isEInkDevice),
             LocalDesktopLayout provides isDesktop,
             LocalDensity provides Density(density.density, density.fontScale * settings.textSize.scale),
             LocalOpenModals provides modals,

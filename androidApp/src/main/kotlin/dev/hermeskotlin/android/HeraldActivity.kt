@@ -1,7 +1,11 @@
 package dev.hermeskotlin.android
 
 import android.Manifest
+import dev.hermeskotlin.designsystem.StillScrolling
 import android.content.Intent
+import android.view.KeyEvent
+import dev.hermeskotlin.designsystem.VolumePaging
+import dev.hermeskotlin.designsystem.isEInkDevice
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -104,32 +108,57 @@ class HeraldActivity : FragmentActivity() {
         )
         askPhoneQuestionsInApp()
         bots.republishIfIconChanged()
-        setContent {
-            val locked by appLock.locked.collectAsState()
-            val asked by PhoneConfirmations.asking.collectAsState()
-            val question = asked.firstOrNull()?.let { q ->
-                PhoneQuestion(
-                    key = q.key,
-                    title = q.title,
-                    what = q.what,
-                    allow = { PhoneConfirmations.allow(q.key, this) },
-                    deny = { PhoneConfirmations.deny(q.key) },
-                )
-            }
-            CompositionLocalProvider(LocalUriHandler provides remember { browser }) {
-                App(
-                    appVersion = BuildConfig.VERSION_NAME,
-                    releasesRepo = BuildConfig.RELEASES_REPO,
-                    onDarkTheme = { dark ->
-                        applyWindowTheme(dark)
-                        windowPrefs.edit { putBoolean(KEY_DARK, dark) }
-                    },
-                    locked = locked,
-                    onUnlock = lockGate::ask,
-                    phoneQuestion = question,
-                )
+        setContent(parent = stillRecomposer()) {
+            // E Ink: lists stop where they're let go and don't stretch at their ends.
+            StillScrolling {
+                val locked by appLock.locked.collectAsState()
+                val asked by PhoneConfirmations.asking.collectAsState()
+                val question = asked.firstOrNull()?.let { q ->
+                    PhoneQuestion(
+                        key = q.key,
+                        title = q.title,
+                        what = q.what,
+                        allow = { PhoneConfirmations.allow(q.key, this) },
+                        deny = { PhoneConfirmations.deny(q.key) },
+                    )
+                }
+                CompositionLocalProvider(LocalUriHandler provides remember { browser }) {
+                    App(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        releasesRepo = BuildConfig.RELEASES_REPO,
+                        onDarkTheme = { dark ->
+                            applyWindowTheme(dark)
+                            windowPrefs.edit { putBoolean(KEY_DARK, dark) }
+                        },
+                        locked = locked,
+                        onUnlock = lockGate::ask,
+                        phoneQuestion = question,
+                    )
+                }
             }
         }
+    }
+
+
+    // On a Kompakt, volume up and down page the list or chat on screen, as the stock apps' lists page; with nothing
+    // to page they change the volume. The key-up is kept too, so the volume doesn't move as well.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val direction = volumeDirection(keyCode)
+        if (direction != 0 && VolumePaging.page(direction)) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeDirection(keyCode) != 0 && VolumePaging.hasPager()) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    /** -1 for volume up, 1 for volume down on a Kompakt; 0 for any other key, or on any other phone. */
+    private fun volumeDirection(keyCode: Int): Int = when {
+        !isEInkDevice -> 0
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP -> -1
+        keyCode == KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+        else -> 0
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -287,3 +316,4 @@ class HeraldActivity : FragmentActivity() {
         const val KEY_APP_LOCK = "app_lock"
     }
 }
+

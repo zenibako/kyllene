@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -31,7 +32,7 @@ fun Surface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(Theme[radii][radiusLarge])
-    val shadow = if (elevated) {
+    val shadow = if (elevated && !isEInkDevice) {
         Modifier.shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.10f))
     } else {
         Modifier

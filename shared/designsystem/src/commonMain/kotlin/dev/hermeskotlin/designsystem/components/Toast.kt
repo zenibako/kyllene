@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,7 +70,7 @@ fun Toast(
     Row(
         modifier
             .widthIn(max = 480.dp)
-            .dropShadow(shape, Shadow(radius = 24.dp, color = Color.Black.copy(alpha = 0.22f), offset = DpOffset(0.dp, 8.dp)))
+            .dropShadow(shape, Shadow(radius = 24.dp, color = if (isEInkDevice) Color.Transparent else Color.Black.copy(alpha = 0.22f), offset = DpOffset(0.dp, 8.dp)))
             .background(Theme[colors][inverse], shape)
             // The action and × are full touch targets, which set the pill's height; the action pill sits 6dp from the end,
             // × at its own edge, and plain text keeps clear of it.

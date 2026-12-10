@@ -532,7 +532,8 @@ internal fun ImageViewer(request: ViewerImage, onDismiss: () -> Unit) = key(requ
                         if (error != null) {
                             Text(error, modifier = Modifier.padding(32.dp), style = Theme[typography][bodySmall], color = Color.White, textAlign = TextAlign.Center)
                         } else {
-                            Spinner()
+                            // On the viewer's black, whatever the theme's accent.
+                            Spinner(color = Color.White)
                         }
                     }
                 }

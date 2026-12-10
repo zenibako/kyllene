@@ -1,6 +1,15 @@
 package dev.hermeskotlin.ui.sessions
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.components.VerticalScrollbar
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
+import androidx.compose.foundation.layout.wrapContentHeight
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.components.DrawerList
+import androidx.compose.ui.graphics.Shape
+import dev.hermeskotlin.designsystem.onInverse
+import dev.hermeskotlin.designsystem.inverse
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -304,10 +313,11 @@ internal fun MobileBottomDock(
                     Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .clip(CircleShape)
-                        .background(Theme[colors][surface2], CircleShape)
-                        .border(1.dp, Theme[colors][stroke], CircleShape)
-                        .padding(3.dp)
+                        .clip(DockShape())
+                        .background(Theme[colors][surface2], DockShape())
+                        .border(if (isEInkDevice) 2.dp else 1.dp, Theme[colors][stroke], DockShape())
+                        // E Ink: the black active tab keeps 4 dp of white inside the dock's outline.
+                        .padding(if (isEInkDevice) 6.dp else 3.dp)
                         .onPreviewKeyEvent { event ->
                             if (!isDesktop || event.type != KeyEventType.KeyDown ||
                                 event.isAltPressed || event.isCtrlPressed || event.isMetaPressed
@@ -374,14 +384,17 @@ private fun DockTabButton(
     onLabelClipped: (Boolean) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val fg = Theme[colors][if (active) accentText else textSecondary]
-    val pillFill = if (active) Theme[colors][accentSoft] else Color.Transparent
+    // A Kompakt shows the current tab inverted, black with white marks: its strongest level without grey.
+    val eInk = isEInkDevice
+    val fg = Theme[colors][if (eInk && active) onInverse else if (active) accentText else textSecondary]
+    val pillFill = if (eInk && active) Theme[colors][inverse] else if (active) Theme[colors][accentSoft] else Color.Transparent
+    val tabShape = if (eInk) RoundedCornerShape(9.dp) else CircleShape
     val spoken = if (badge > 0) "$label, $badge" else label
     Box(
         Modifier
             .fillMaxSize()
-            .clip(CircleShape)
-            .background(pillFill, CircleShape)
+            .clip(tabShape)
+            .background(pillFill, tabShape)
             .handCursor()
             .focusRequester(focus)
             .clickable(interaction, indication = rememberHoverIndication(fg), role = Role.Tab, onClick = onClick)
@@ -420,9 +433,9 @@ private fun DockTabButton(
             Text(
                 label,
                 style = Theme[typography][caption].copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = if (eInk) 15.sp else 10.5.sp,
+                    lineHeight = if (eInk) 18.sp else 12.sp,
+                    fontWeight = if (eInk) FontWeight.Black else if (active) FontWeight.SemiBold else FontWeight.Medium,
                 ),
                 color = fg,
                 maxLines = 1,
@@ -445,9 +458,9 @@ private fun NewChatAccentFab(
     Box(
         modifier
             .then(if (expanded) Modifier.heightIn(min = MinTouchTarget) else Modifier.size(54.dp))
-            .glow(CircleShape, Shadow(radius = 12.dp, color = fill.copy(alpha = 0.38f), offset = DpOffset(0.dp, 3.dp)))
-            .clip(CircleShape)
-            .background(fill, CircleShape)
+            .glow(DockShape(), Shadow(radius = 12.dp, color = fill.copy(alpha = 0.38f), offset = DpOffset(0.dp, 3.dp)))
+            .clip(DockShape())
+            .background(fill, DockShape())
             .handCursor()
             .clickable(interaction, indication = rememberHoverIndication(Theme[colors][onAccent]), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = newChatLabel },
@@ -496,13 +509,16 @@ internal fun MobileHubView(
     val activityPages = setOf(SidebarPage.Inbox, SidebarPage.Scheduled, SidebarPage.Archived)
     val activity = entries.filter { it.page in activityPages }
     val agent = entries.filter { it.page !in activityPages }
+    val scroll = rememberScrollState()
+    // E Ink: the list has the pager's column beside it, so ▲/▼ and the volume keys page it as they do Chats and Bots.
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
             .arrowFocus()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = LocalFooterInset.current),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .verticalScroll(scroll)
+            .padding(start = 14.dp, end = 14.dp + ScrollbarColumn, top = if (isEInkDevice) 0.dp else 6.dp, bottom = LocalFooterInset.current),
+        verticalArrangement = Arrangement.spacedBy(if (isEInkDevice) 0.dp else 16.dp),
     ) {
         if (activity.isNotEmpty()) {
             HubGroup(stringResource(Res.string.sessions_hub_activity), activity)
@@ -511,11 +527,36 @@ internal fun MobileHubView(
             HubGroup(stringResource(Res.string.sessions_hub_agent), agent)
         }
     }
+    VerticalScrollbar(scroll, Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(bottom = LocalFooterInset.current))
+    }
 }
 
 @Composable
 private fun HubGroup(title: String, entries: List<HubEntry>) {
     val shape = RoundedCornerShape(Theme[radii][radiusLarge])
+    if (isEInkDevice) {
+        // A Kompakt's Hub reads as Chats and Bots do: small capitals, then rows with a dashed line under each,
+        // no card. The page stands 14 dp in from the drawer's edge.
+        Column {
+            Text(
+                title.uppercase(),
+                style = Theme[typography][eyebrow],
+                color = Theme[colors][textTertiary],
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(top = DrawerList.SectionGap)
+                    .heightIn(min = DrawerList.HeaderHeight)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .padding(start = DrawerList.Start - 14.dp)
+                    .semantics { heading() },
+            )
+            entries.forEach { entry ->
+                Box(Modifier.padding(vertical = DrawerList.RowGap)) { HubRow(entry) }
+                DashedDivider(start = DrawerList.Start - 14.dp)
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             title.uppercase(),
@@ -555,12 +596,13 @@ private fun HubRow(entry: HubEntry) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else 60.dp)
             .background(if (entry.selected) Theme[colors][accentSoft] else Color.Transparent)
+            .then(if (entry.selected && isEInkDevice) Modifier.border(2.dp, Theme[colors][text], RoundedCornerShape(12.dp)) else Modifier)
             .handCursor()
             .clickable(interaction, indication = rememberHoverIndication(Theme[colors][text]), role = Role.Button, onClick = entry.onClick)
             .semantics { if (entry.selected) selected = true }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (isEInkDevice) 2.dp else 12.dp, vertical = if (isEInkDevice) 6.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -581,14 +623,14 @@ private fun HubRow(entry: HubEntry) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 entry.title,
-                style = Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
+                style = if (isEInkDevice) Theme[typography][body] else Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
                 color = Theme[colors][text],
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 entry.subtitle,
-                style = Theme[typography][bodySmall].copy(fontSize = 12.5.sp),
+                style = if (isEInkDevice) Theme[typography][caption] else Theme[typography][bodySmall].copy(fontSize = 12.5.sp),
                 color = Theme[colors][textTertiary],
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -646,3 +688,6 @@ internal fun PriorityWaitingCard(
         content()
     }
 }
+
+/** The dock's and New chat's shape: a pill, or on a Kompakt the stock 12 dp rounded rectangle. */
+private fun DockShape(): Shape = if (isEInkDevice) RoundedCornerShape(12.dp) else CircleShape

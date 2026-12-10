@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.frostedPanel
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.Tooltip
 import dev.hermeskotlin.designsystem.components.handCursor
 import androidx.compose.animation.AnimatedVisibility
@@ -264,6 +265,20 @@ private fun DetailLine(name: String, value: String) {
 @Composable
 private fun ShimmerCard(content: @Composable ColumnScope.() -> Unit) {
     val radius = Theme[radii][radiusLarge]
+    if (isEInkDevice) {
+        // E Ink: a plain 2 dp outline, kept clear of the message box's rule. A sweeping edge would redraw the panel
+        // every frame.
+        val shape = RoundedCornerShape(radius)
+        return Column(
+            Modifier
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Theme[colors][surface])
+                .border(2.dp, Theme[colors][strokeStrong], shape),
+            content = content,
+        )
+    }
     val soft = Theme[colors][accentSoft]
     val bright = Theme[colors][accentText]
     val sweep = rememberInfiniteTransition(label = "shimmer").animateFloat(
@@ -490,7 +505,8 @@ private fun FrostedPanel(hazeState: HazeState, content: @Composable ColumnScope.
     }
     Column(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            // E Ink: kept 8 dp clear of the message box's rule below, so two black lines don't run together.
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(shape, Theme[colors][surfaceElevated].copy(alpha = 0.85f), Theme[colors][strokeStrong], Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = frosted)),
         content = content,

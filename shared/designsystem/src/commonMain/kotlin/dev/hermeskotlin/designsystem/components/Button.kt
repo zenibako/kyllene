@@ -1,6 +1,8 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -82,8 +84,12 @@ fun Button(
     /** Spoken label when it needs to differ from what the button shows. */
     accessibleLabel: String? = null,
 ) {
-    val shape = CircleShape
-    val (container, content) = when (variant) {
+    // On a Kompakt: 12 dp corners (8 dp small), filled black or a 2 dp black outline, Lato Black labels.
+    val eInk = isEInkDevice
+    val shape = if (eInk) RoundedCornerShape(if (size == ButtonSize.Small) 8.dp else 12.dp) else CircleShape
+    // A disabled button on a Kompakt is white with a 2 dp outline and a faint label, not a dimmed (grey) fill.
+    val stillEInk = eInk && !enabled
+    val (container0, content0) = when (variant) {
         ButtonVariant.Primary -> Theme[colors][accent] to Theme[colors][onAccent]
         ButtonVariant.Secondary -> Theme[colors][surface3] to Theme[colors][textColor]
         ButtonVariant.Outline -> Color.Transparent to Theme[colors][textColor]
@@ -91,7 +97,13 @@ fun Button(
         ButtonVariant.Danger -> Theme[colors][danger] to Color.White
         ButtonVariant.Inverse -> Theme[colors][inverse] to Theme[colors][onInverse]
     }
-    val outline = if (variant == ButtonVariant.Outline) {
+    val container = if (stillEInk) Color.White else container0
+    val content = if (stillEInk) Theme[colors][textColor].copy(alpha = 0.3f) else content0
+    val outline = if (stillEInk) {
+        Modifier.border(2.dp, Theme[colors][textColor], shape)
+    } else if (eInk && variant != ButtonVariant.Ghost && !(variant == ButtonVariant.Primary || variant == ButtonVariant.Danger || variant == ButtonVariant.Inverse)) {
+        Modifier.border(2.dp, Theme[colors][strokeStrong], shape)
+    } else if (variant == ButtonVariant.Outline) {
         Modifier.border(1.dp, Theme[colors][strokeStrong], shape)
     } else {
         Modifier
@@ -109,8 +121,8 @@ fun Button(
         modifier = modifier
             .then(if (accessibleLabel == null) Modifier else Modifier.semantics { contentDescription = accessibleLabel })
             .handCursor(enabled && !loading)
-            .defaultMinSize(minHeight = if (LocalDesktopLayout.current) size.desktopHeight else size.height)
-            .alpha(if (enabled) 1f else 0.45f)
+            .defaultMinSize(minHeight = if (LocalDesktopLayout.current) size.desktopHeight else if (eInk) size.eInkHeight else size.height)
+            .alpha(if (enabled || eInk) 1f else 0.45f)
             .then(glow)
             .then(outline)
             // Clipped after the glow, so the glow spreads past the pill and the press stays inside it.
@@ -132,8 +144,8 @@ fun Button(
                 Text(
                     text,
                     style = Theme[typography][label].copy(
-                        fontSize = size.fontSize,
-                        fontWeight = if (main) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = if (eInk) size.eInkFontSize else size.fontSize,
+                        fontWeight = if (eInk) FontWeight.Black else if (main) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                     // Large text wraps to a second line inside the pill rather than running out of it.
                     maxLines = 2,
@@ -152,11 +164,26 @@ fun Button(
 
 private val ButtonIconGap = 8.dp
 
+/** A Kompakt's button heights: 36, 48 and 56 dp, as its stock apps draw them. */
+private val ButtonSize.eInkHeight: Dp
+    get() = when (this) {
+        ButtonSize.Small -> 36.dp
+        ButtonSize.Medium -> 48.dp
+        ButtonSize.Large -> 56.dp
+    }
+
+/** A Kompakt's button labels: 18 sp on small buttons, 21 sp otherwise. */
+internal val ButtonSize.eInkFontSize: TextUnit
+    get() = if (this == ButtonSize.Small) 18.sp else 21.sp
+
 /** Width for one line of [text] in a ghost button with a leading icon. */
 @Composable
 fun ButtonSize.labelledIconWidth(text: String): Dp {
     val measurer = rememberTextMeasurer()
-    val style = Theme[typography][label].copy(fontSize = fontSize, fontWeight = FontWeight.Medium)
+    val style = Theme[typography][label].copy(
+        fontSize = if (isEInkDevice) eInkFontSize else fontSize,
+        fontWeight = if (isEInkDevice) FontWeight.Black else FontWeight.Medium,
+    )
     return with(LocalDensity.current) {
         (measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width +
             2 * horizontalPadding.roundToPx() + iconSize.roundToPx() + ButtonIconGap.roundToPx()).toDp()

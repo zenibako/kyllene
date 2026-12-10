@@ -1,6 +1,10 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.handCursor
+import dev.hermeskotlin.designsystem.components.DrawerList
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -243,7 +247,15 @@ fun BotsRoster(
     Box(Modifier.fillMaxSize()) {
         fun LazyListScope.botRows(bots: List<Bot>, prefix: String, hidden: Boolean) {
             items(bots, key = { "$prefix:${it.name}" }) { bot ->
-                card(bot, hidden, Modifier.fillMaxWidth().padding(bottom = 3.dp))
+                if (isEInkDevice) {
+                    // A Kompakt's lists set rows apart with the stock dashed line.
+                    Column {
+                        card(bot, hidden, Modifier.fillMaxWidth().padding(vertical = DrawerList.RowGap))
+                        DashedDivider(start = DrawerList.Start - 14.dp)
+                    }
+                } else {
+                    card(bot, hidden, Modifier.fillMaxWidth().padding(bottom = 3.dp))
+                }
             }
         }
         val list = rememberLazyListState()
@@ -251,7 +263,7 @@ fun BotsRoster(
             modifier = Modifier.fillMaxSize(),
             state = list,
             // Room to scroll the last cards out from under the floating footer.
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = LocalFooterInset.current),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp + ScrollbarColumn, top = if (isEInkDevice) 0.dp else 4.dp, bottom = LocalFooterInset.current),
         ) {
             if (top != null) item(key = "top") { top() }
             // Row keys carry a ':', which no profile name has, so a bot named like a key can't collide.
@@ -362,7 +374,11 @@ fun BotsRoster(
 @Composable
 private fun SectionHeader(title: String, top: Dp, action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).padding(start = 6.dp, top = top),
+        Modifier.fillMaxWidth().then(
+            // The list stands 14 dp in from the drawer's edge.
+            if (isEInkDevice) Modifier.padding(start = DrawerList.Start - 14.dp, top = DrawerList.SectionGap).heightIn(min = DrawerList.HeaderHeight)
+            else Modifier.heightIn(min = MinTouchTarget).padding(start = 6.dp, top = top),
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -482,11 +498,14 @@ private fun BotCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = MinTouchTarget)
+                .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else MinTouchTarget)
                 .clip(shape)
                 .background(if (selected) Theme[colors][accentSoft] else Color.Transparent)
+                // E Ink: the open bot is outlined, as its soft tint is plain white there.
+                .then(if (selected && isEInkDevice) Modifier.border(2.dp, Theme[colors][text], shape) else Modifier)
                 .drawBehind {
-                    if (selected && tone == BotTone.Attention) {
+                    // E Ink: the selection outline already marks the row; the bar would merge with it.
+                    if (selected && tone == BotTone.Attention && !isEInkDevice) {
                         val edge = 3.dp.toPx()
                         val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - edge
                         drawRect(warningColor, topLeft = Offset(start, 0f), size = Size(edge, size.height))

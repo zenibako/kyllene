@@ -1,6 +1,15 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
+import dev.hermeskotlin.designsystem.VolumePaging
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
@@ -37,6 +46,12 @@ import dev.hermeskotlin.designsystem.LocalDesktopLayout
 import dev.hermeskotlin.designsystem.colors
 import dev.hermeskotlin.designsystem.text
 
+/**
+ * Called when the reader pages a list with a Kompakt scrollbar's ▲/▼ or the volume keys, so a screen that follows
+ * its newest item (a chat) can count that as the reader moving, as it does a touch scroll.
+ */
+val LocalScrollbarPaging = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** A scrollbar to drag on the desktop, for a column scrolled with [state]; a phone scrolls by touch and shows none. */
 @Composable
 expect fun VerticalScrollbar(state: ScrollState, modifier: Modifier = Modifier)
@@ -46,13 +61,21 @@ expect fun VerticalScrollbar(state: ScrollState, modifier: Modifier = Modifier)
 expect fun VerticalScrollbar(state: LazyListState, modifier: Modifier = Modifier)
 
 /**
+ * The width a scrollbar takes beside its content: a Kompakt's ▲/pill/▼ pager stands in a column of its own (as
+ * MMD's LazyColumnMMD's does), so content beside a [VerticalScrollbar] ends this far from the edge. Elsewhere the
+ * bar floats over the content and takes none.
+ */
+val ScrollbarColumn: Dp get() = if (isEInkDevice) 34.dp else 0.dp
+
+/**
  * A list scrolled with [state] ([content]), with the desktop's scrollbar along its right edge; [bottomInset] keeps
  * the bar clear of a footer floating over the list's end. A phone shows the list alone.
  */
 @Composable
 fun ScrollbarBox(state: LazyListState, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, content: @Composable () -> Unit) {
     Box(modifier) {
-        content()
+        // A Kompakt's pager has a column of its own: the list ends before it rather than running under it.
+        Box(Modifier.padding(end = ScrollbarColumn)) { content() }
         // As tall as the list, however it's sized: a list capped at a height doesn't grow to fit the bar.
         Box(Modifier.matchParentSize().padding(top = 2.dp, bottom = bottomInset, end = 1.dp)) {
             VerticalScrollbar(state, Modifier.align(Alignment.TopEnd).fillMaxHeight())
@@ -71,7 +94,7 @@ fun ScrollbarBox(modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, content:
 @Composable
 fun ScrollbarBox(state: ScrollState, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, content: @Composable () -> Unit) {
     Box(modifier) {
-        content()
+        Box(Modifier.padding(end = ScrollbarColumn)) { content() }
         Box(Modifier.matchParentSize().padding(top = 2.dp, bottom = bottomInset, end = 1.dp)) {
             VerticalScrollbar(state, Modifier.align(Alignment.TopEnd).fillMaxHeight())
         }
@@ -84,7 +107,7 @@ fun ScrollbarBox(state: ScrollState, modifier: Modifier = Modifier, bottomInset:
  * thin thumb, faint until the mouse is on it; dragged, or clicked beside it to jump there. A phone shows none.
  */
 fun Modifier.scrollbar(state: ScrollState): Modifier = composed {
-    if (!LocalDesktopLayout.current) return@composed this
+    if (!LocalDesktopLayout.current) return@composed if (isEInkDevice) volumePaged(state) else this
     val ink = Theme[colors][text]
     var hot by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (hot) 0.40f else 0.18f, tween(200))
@@ -165,3 +188,27 @@ private val MIN_THUMB = 32.dp
 /** A scrollbar to drag on the desktop, for a row scrolled sideways with [state]; a phone scrolls by touch and shows none. */
 @Composable
 expect fun HorizontalScrollbar(state: ScrollState, modifier: Modifier = Modifier)
+
+/**
+ * E Ink: a column with no room for a pager still pages with the volume keys while it is on screen and can scroll,
+ * ahead of whatever was in view before it (a request panel over the chat).
+ */
+@Composable
+private fun Modifier.volumePaged(state: ScrollState): Modifier {
+    val scope = rememberCoroutineScope()
+    val onPaged = LocalScrollbarPaging.current
+    val pager = remember(state) {
+        VolumePaging.Pager { direction ->
+            onPaged()
+            scope.launch { state.scroll { scrollBy(direction * state.viewportSize * 0.85f) } }
+        }
+    }
+    DisposableEffect(pager) {
+        VolumePaging.add(pager)
+        onDispose { VolumePaging.remove(pager) }
+    }
+    return onGloballyPositioned {
+        val bounds = it.boundsInWindow()
+        VolumePaging.shown(pager, bounds.width > 0f && bounds.height > 0f && (state.canScrollForward || state.canScrollBackward))
+    }
+}

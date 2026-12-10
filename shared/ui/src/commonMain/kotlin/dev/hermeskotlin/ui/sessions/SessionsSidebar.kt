@@ -1,6 +1,11 @@
 package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import androidx.compose.foundation.layout.wrapContentHeight
+import dev.hermeskotlin.designsystem.components.DrawerList
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -1893,10 +1898,13 @@ internal fun SubpageHeader(title: String, onBack: () -> Unit, subtitle: String? 
         val style = Theme[typography][if (maxWidth < 360.dp) titleStyle else display]
         // A desktop page beside the sidebar heads itself as a desktop window's toolbar does: Back, the title and
         // the actions on one line, so the page starts higher up.
-        if (isDesktop && maxWidth >= 360.dp) {
+        // A Kompakt's sub-screens take the same one-line bar: 64 dp, Back, the 25 sp Black title, the 3 dp rule.
+        val eInk = isEInkDevice
+        if (eInk || isDesktop && maxWidth >= 360.dp) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().clearOfWindowControls().padding(start = 4.dp, end = 8.dp, top = 6.dp),
+                    Modifier.fillMaxWidth().clearOfWindowControls()
+                        .then(if (eInk) Modifier.heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp) else Modifier.padding(start = 4.dp, end = 8.dp, top = 6.dp)),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1921,6 +1929,7 @@ internal fun SubpageHeader(title: String, onBack: () -> Unit, subtitle: String? 
                         content = actions,
                     )
                 }
+                if (eInk) Box(Modifier.fillMaxWidth().height(3.dp).background(Theme[colors][text]))
                 if (subtitle != null) {
                     Text(
                         subtitle,
@@ -2307,7 +2316,8 @@ private fun BottomBar(
 @Composable
 private fun NewChatPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = CircleShape
+    // A Kompakt's create action is a filled black rounded rectangle, not a pill.
+    val shape = if (isEInkDevice) RoundedCornerShape(12.dp) else CircleShape
     val fill = Theme[colors][accent]
     Box(
         modifier
@@ -2331,7 +2341,11 @@ private fun NewChatPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
             UnstyledIcon(Lucide.SquarePen, contentDescription = null, tint = Theme[colors][onAccent], modifier = Modifier.size(16.dp))
             Text(
                 stringResource(Res.string.sessions_new_chat),
-                style = Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                style = if (isEInkDevice) {
+                    Theme[typography][body].copy(fontSize = 21.sp, fontWeight = FontWeight.Black)
+                } else {
+                    Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                },
                 color = Theme[colors][onAccent],
                 maxLines = 1,
             )
@@ -2713,7 +2727,7 @@ private fun SessionList(
             state = listState,
             modifier = Modifier.fillMaxSize().arrowFocus().then(if (isDesktop) Modifier.onKeyEvent(jump) else Modifier),
             // Room to scroll the last rows out from under the floating footer.
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = LocalFooterInset.current),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp + ScrollbarColumn, bottom = LocalFooterInset.current),
             content = {
                 positions.clear()
                 PositionsScope(this, positions).rows()
@@ -2996,7 +3010,15 @@ private fun ListLabel(text: String, color: Color = Theme[colors][textTertiary]) 
         style = Theme[typography][eyebrow],
         color = color,
         maxLines = 1,
-        modifier = Modifier.padding(start = 10.dp, top = 12.dp, bottom = 6.dp).semantics { heading() },
+        modifier = (
+            if (isEInkDevice) {
+                // The list stands 8 dp in from the drawer's edge.
+                Modifier.padding(top = DrawerList.SectionGap).heightIn(min = DrawerList.HeaderHeight).wrapContentHeight(Alignment.CenterVertically)
+                    .padding(start = DrawerList.Start - 8.dp)
+            } else {
+                Modifier.padding(start = 10.dp, top = 12.dp, bottom = 6.dp)
+            }
+        ).semantics { heading() },
     )
 }
 
@@ -3009,8 +3031,9 @@ private fun SectionToggle(title: String, count: Int, collapsed: Boolean, show: S
     val state = stringResource(if (collapsed) Res.string.sessions_collapsed else Res.string.sessions_expanded)
     Row(
         Modifier
+            .then(if (isEInkDevice) Modifier.padding(top = DrawerList.SectionGap) else Modifier)
             .fillMaxWidth()
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = if (isEInkDevice) DrawerList.HeaderHeight else MinTouchTarget)
             .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
             .handCursor()
             .clickable(onClickLabel = if (collapsed) show else hide, role = Role.Button, onClick = onToggle)
@@ -3018,7 +3041,7 @@ private fun SectionToggle(title: String, count: Int, collapsed: Boolean, show: S
                 heading()
                 stateDescription = state
             }
-            .padding(start = 10.dp, end = 10.dp, top = 6.dp),
+            .padding(start = if (isEInkDevice) DrawerList.Start - 8.dp else 10.dp, end = 10.dp, top = if (isEInkDevice) 0.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3137,6 +3160,14 @@ internal fun SessionRow(
     /** Goes on the row's clickable node, as [SwipeRow]'s screen-reader actions must. */
     modifier: Modifier = Modifier,
 ) {
+    if (isEInkDevice && menu == null) {
+        // A Kompakt's lists set rows apart with a dashed line under each, not with spacing alone.
+        // The open chat's outline stands DrawerList.RowGap clear of the dashed lines above and below it.
+        return Column {
+            SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier.padding(vertical = DrawerList.RowGap))
+            DashedDivider(start = DrawerList.Start - 8.dp)
+        }
+    }
     if (menu == null) return SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
     var menuOpen by remember { mutableStateOf(false) }
     SessionRowContent(
@@ -3241,13 +3272,15 @@ private fun SessionRowContent(
         modifier
             .fillMaxWidth()
             .then(if (selectionMode) Modifier.padding(vertical = 1.5.dp) else Modifier)
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else MinTouchTarget)
             .clip(shape)
             .then(
                 when {
                     selectionMode && checked -> Modifier
                         .background(Theme[colors][accentSoft], shape)
                         .border(1.dp, Theme[colors][accent].copy(alpha = 0.35f), shape)
+                    // E Ink has no grey to fill with: the open chat is outlined instead.
+                    selected && isEInkDevice -> Modifier.border(2.dp, Theme[colors][text], shape)
                     selected -> Modifier.background(Theme[colors][surface2], shape)
                     menuOpen -> Modifier.background(Theme[colors][text].copy(alpha = 0.08f), shape)
                     else -> Modifier

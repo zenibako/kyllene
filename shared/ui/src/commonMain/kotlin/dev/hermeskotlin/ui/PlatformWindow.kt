@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
@@ -68,6 +69,11 @@ internal fun Modifier.frostedPanel(shape: Shape, fill: Color, edge: Color, blur:
             .clip(shape)
             .then(blur)
             .background(fill)
+    } else if (isEInkDevice) {
+        // E Ink: solid paper with a 2 dp black edge. A see-through, blurred panel is a grey smear on the panel.
+        clip(shape)
+            .background(fill.copy(alpha = 1f))
+            .border(2.dp, edge, shape)
     } else {
         clip(shape)
             .then(blur)

@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
@@ -107,7 +108,7 @@ internal fun AgentReactionBadge(emoji: String, modifier: Modifier = Modifier) {
     val icon = reactionIcon(emoji)
     Box(
         modifier.background(Theme[colors][surfaceElevated], CircleShape)
-            .border(1.dp, Theme[colors][stroke], CircleShape)
+            .border(if (isEInkDevice) 0.dp else 1.dp, Theme[colors][stroke], CircleShape)
             .height(20.dp)
             .widthIn(min = 26.dp, max = 56.dp)
             .clearAndSetSemantics { contentDescription = label },

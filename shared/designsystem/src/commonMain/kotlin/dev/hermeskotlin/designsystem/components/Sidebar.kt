@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.animate
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.MutatorMutex
@@ -279,7 +280,7 @@ fun SidebarLayout(
                     Modifier
                         .fillMaxSize()
                         .zIndex(1f)
-                        .background(Color.Black.copy(alpha = 0.4f * p))
+                        .background(if (isEInkDevice) Color.Transparent else Color.Black.copy(alpha = 0.4f * p))
                         .pointerInput(Unit) { detectTapGestures { scope.launch { state.close() } } },
                 )
             }

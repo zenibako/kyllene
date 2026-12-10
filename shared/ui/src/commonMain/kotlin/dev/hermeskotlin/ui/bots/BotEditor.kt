@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 
 import androidx.compose.foundation.background
@@ -277,7 +279,8 @@ fun BotEditor(
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+                        // E Ink: the form ends before the pager's column.
+                        .padding(start = 16.dp, end = 16.dp + ScrollbarColumn, top = 4.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     val cardShape = RoundedCornerShape(Theme[radii][radiusLarge])
@@ -340,7 +343,7 @@ fun BotEditor(
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
                         val minTarget = MinTouchTarget
-                        val tileGap = if (desktopLayout) 6.dp else 4.dp
+                        val tileGap = if (desktopLayout || isEInkDevice) 6.dp else 4.dp
                         BoxWithConstraints(
                             Modifier
                                 .fillMaxWidth()
