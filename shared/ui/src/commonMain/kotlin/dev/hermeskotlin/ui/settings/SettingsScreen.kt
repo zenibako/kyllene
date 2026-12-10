@@ -589,7 +589,7 @@ internal fun SettingsView(
                 Modifier.fillMaxSize()
                     .onGloballyPositioned { listTop = it.positionInParent().y.roundToInt() }
                     .verticalScroll(scroll).padding(start = 14.dp, end = 14.dp + ScrollbarColumn, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 22.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) (if (isEInkDevice) 14.dp else 22.dp) else 0.dp),
             ) { SearchableSettings(query) {
                 if (query.isBlank()) AccountCard(gatewayName, gatewayUrl, info.userLabel, onCheckConnection)
 

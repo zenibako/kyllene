@@ -1180,7 +1180,8 @@ internal fun ChatView(
             // The list keeps the open composer's height below the last message, so folding it doesn't move the end
             // and undo the fold; only the jump button and the pet follow the composer's real height.
             var composerShrink by remember { mutableIntStateOf(0) }
-            val listInset = with(LocalDensity.current) { (dockHeight + composerShrink).toDp() }
+            // A Kompakt's composer stays folded instead of folding with the scroll, so its list ends at the real height.
+            val listInset = with(LocalDensity.current) { (dockHeight + if (isEInkDevice) 0 else composerShrink).toDp() }
             val hazeState = rememberHazeState()
             val controlHaze = if (isDesktop) null else rememberHazeState()
             // Comments wait in the composer, so the selection menus offer them only while it shows.
@@ -2428,8 +2429,9 @@ private fun Messages(
             modifier = Modifier.fillMaxSize().nestedScroll(readBack)
                 .then(if (controlHaze != null) Modifier.hazeSource(controlHaze) else Modifier),
             // On a Kompakt the pager column takes the right edge: the text stops short of it.
-            contentPadding = PaddingValues(start = side, end = side + ScrollbarColumn, top = 12.dp, bottom = 12.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else 20.dp, Alignment.Bottom),
+            contentPadding = PaddingValues(start = side, end = side + ScrollbarColumn, top = if (isEInkDevice) 8.dp else 12.dp, bottom = 12.dp + bottomInset),
+            // A Kompakt keeps messages 10 dp apart: its outlines and rules already part them, and paper is short.
+            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 16.dp else if (isEInkDevice) 10.dp else 20.dp, Alignment.Bottom),
         ) {
             // By kind, so a row scrolled off is reused for one of its own sort rather than rebuilt (a reply for a reply).
             itemsIndexed(messages, key = { _, it -> it.key }, contentType = { _, it -> it::class }) { index, message ->
@@ -3360,7 +3362,7 @@ internal fun AssistantReply(
         Modifier.fillMaxWidth()
             .then(if (isDesktop) Modifier.hoverable(hover) else Modifier)
             .then(if (canMenu) Modifier.onSecondaryPress(unless = { selection.hasSelection }) { contextMenuOpen = true } else Modifier),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isEInkDevice) 6.dp else 10.dp),
     ) {
         ReplyHeader(message.timestamp.takeUnless { message.streaming })
         // What's happening now is said once, above the composer; the reply keeps only what it's made of.
@@ -4284,10 +4286,13 @@ private fun Composer(
         snapshotFlow {
             val nearEnd = fold.nearEnd(range)
             // A desktop keeps it open: the window has the room, and its chat apps don't fold the box being typed in.
-            nearEnd to if (isDesktop || fold.heldOpen || focused || busyNow) 1f else nearEnd
+            // A Kompakt keeps it folded to its line over a conversation until tapped or written in: the open box
+            // and its row of buttons would take a fifth of the page from the reading.
+            val folded = if (isEInkDevice && fold.list != null) 0f else nearEnd
+            nearEnd to if (isDesktop || fold.heldOpen || focused || busyNow) 1f else folded
         }.collectLatest { (nearEnd, target) ->
             // At the end it's open anyway; scrolling up from there folds it again.
-            if (nearEnd >= 1f) fold.heldOpen = false
+            if (nearEnd >= 1f && !isEInkDevice) fold.heldOpen = false
             if (abs(target - open.value) > 0.2f) open.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) else open.snapTo(target)
         }
     }
@@ -4426,7 +4431,7 @@ private fun Composer(
                 },
             )
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = if (isEInkDevice) 10.dp else 6.dp, bottom = 10.dp)
+            .padding(start = 12.dp, end = 12.dp, top = if (isEInkDevice) 8.dp else 6.dp, bottom = if (isEInkDevice) 8.dp else 10.dp)
             .onSizeChanged { onShrink((openHeight[0] - it.height).coerceAtLeast(0)) }
             // The dock floats over the chat on a soft shadow.
             .dropShadow(shape, DockShadow)
