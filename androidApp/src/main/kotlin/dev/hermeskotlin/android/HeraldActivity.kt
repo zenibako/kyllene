@@ -1,6 +1,7 @@
 package dev.hermeskotlin.android
 
 import android.Manifest
+import dev.hermeskotlin.designsystem.StillScrolling
 import android.content.Intent
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.MotionDurationScale
@@ -112,29 +113,32 @@ class HeraldActivity : FragmentActivity() {
         askPhoneQuestionsInApp()
         bots.republishIfIconChanged()
         setContent(parent = stillRecomposer()) {
-            val locked by appLock.locked.collectAsState()
-            val asked by PhoneConfirmations.asking.collectAsState()
-            val question = asked.firstOrNull()?.let { q ->
-                PhoneQuestion(
-                    key = q.key,
-                    title = q.title,
-                    what = q.what,
-                    allow = { PhoneConfirmations.allow(q.key, this) },
-                    deny = { PhoneConfirmations.deny(q.key) },
-                )
-            }
-            CompositionLocalProvider(LocalUriHandler provides remember { browser }) {
-                App(
-                    appVersion = BuildConfig.VERSION_NAME,
-                    releasesRepo = BuildConfig.RELEASES_REPO,
-                    onDarkTheme = { dark ->
-                        applyWindowTheme(dark)
-                        windowPrefs.edit { putBoolean(KEY_DARK, dark) }
-                    },
-                    locked = locked,
-                    onUnlock = lockGate::ask,
-                    phoneQuestion = question,
-                )
+            // E Ink: lists stop where they're let go and don't stretch at their ends.
+            StillScrolling {
+                val locked by appLock.locked.collectAsState()
+                val asked by PhoneConfirmations.asking.collectAsState()
+                val question = asked.firstOrNull()?.let { q ->
+                    PhoneQuestion(
+                        key = q.key,
+                        title = q.title,
+                        what = q.what,
+                        allow = { PhoneConfirmations.allow(q.key, this) },
+                        deny = { PhoneConfirmations.deny(q.key) },
+                    )
+                }
+                CompositionLocalProvider(LocalUriHandler provides remember { browser }) {
+                    App(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        releasesRepo = BuildConfig.RELEASES_REPO,
+                        onDarkTheme = { dark ->
+                            applyWindowTheme(dark)
+                            windowPrefs.edit { putBoolean(KEY_DARK, dark) }
+                        },
+                        locked = locked,
+                        onUnlock = lockGate::ask,
+                        phoneQuestion = question,
+                    )
+                }
             }
         }
     }

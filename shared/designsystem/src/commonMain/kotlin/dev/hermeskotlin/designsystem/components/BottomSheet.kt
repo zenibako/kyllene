@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.fadeIn
+import dev.hermeskotlin.designsystem.noFling
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -319,7 +320,7 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
                         },
                     ),
             ) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
+                Column(Modifier.fillMaxWidth().noFling().navigationBarsPadding().padding(bottom = 12.dp)) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                         DragIndication(
                             Modifier.size(36.dp, 4.dp).background(if (eInk) Color.Transparent else Theme[colors][strokeStrong], CircleShape),
