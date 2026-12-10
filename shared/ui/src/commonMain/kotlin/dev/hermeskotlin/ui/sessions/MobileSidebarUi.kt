@@ -543,7 +543,7 @@ private fun HubGroup(title: String, entries: List<HubEntry>) {
                     .semantics { heading() },
             )
             entries.forEach { entry ->
-                HubRow(entry)
+                Box(Modifier.padding(vertical = DrawerList.RowGap)) { HubRow(entry) }
                 DashedDivider(start = DrawerList.Start - 14.dp)
             }
         }

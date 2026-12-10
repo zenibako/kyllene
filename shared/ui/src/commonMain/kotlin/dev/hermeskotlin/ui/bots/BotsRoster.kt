@@ -250,7 +250,7 @@ fun BotsRoster(
                 if (isEInkDevice) {
                     // A Kompakt's lists set rows apart with the stock dashed line.
                     Column {
-                        card(bot, hidden, Modifier.fillMaxWidth())
+                        card(bot, hidden, Modifier.fillMaxWidth().padding(vertical = DrawerList.RowGap))
                         DashedDivider(start = DrawerList.Start - 14.dp)
                     }
                 } else {

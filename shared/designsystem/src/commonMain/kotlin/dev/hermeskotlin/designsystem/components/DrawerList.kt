@@ -14,4 +14,7 @@ object DrawerList {
     val SectionGap: Dp = 16.dp
     val HeaderHeight: Dp = 40.dp
     val RowHeight: Dp = 56.dp
+
+    /** Room between a row and the dashed lines around it, so a selected row's outline never touches one. */
+    val RowGap: Dp = 4.dp
 }

@@ -3162,8 +3162,9 @@ internal fun SessionRow(
 ) {
     if (isEInkDevice && menu == null) {
         // A Kompakt's lists set rows apart with a dashed line under each, not with spacing alone.
+        // The open chat's outline stands DrawerList.RowGap clear of the dashed lines above and below it.
         return Column {
-            SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
+            SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier.padding(vertical = DrawerList.RowGap))
             DashedDivider(start = DrawerList.Start - 8.dp)
         }
     }
