@@ -22,7 +22,9 @@ val Kompakt = ColorScheme("kompakt")
 private val Ink = Color.Black
 private val Paper = Color.White
 
-private val kompaktText = TextStyle(fontFamily = Lato, color = Ink, textDirection = TextDirection.Content)
+// No colour in the styles, as in HermesTheme: text takes its surface's content colour, so a label on a filled
+// black button comes out white instead of black on black.
+private val kompaktText = TextStyle(fontFamily = Lato, textDirection = TextDirection.Content)
 
 private fun kompaktStyle(size: Int, line: Int, weight: FontWeight) =
     kompaktText.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
@@ -87,7 +89,7 @@ val KompaktTheme = buildThemeV2 {
         bodySmall to kompaktStyle(18, 22, FontWeight.Medium),
         label to kompaktStyle(18, 22, FontWeight.Black),
         caption to kompaktStyle(15, 18, FontWeight.Medium),
-        code to TextStyle(fontFamily = GeistMono, fontSize = 15.sp, lineHeight = 20.sp, color = Ink, textDirection = TextDirection.Ltr),
+        code to TextStyle(fontFamily = GeistMono, fontSize = 15.sp, lineHeight = 20.sp, textDirection = TextDirection.Ltr),
         eyebrow to kompaktStyle(18, 22, FontWeight.Black),
         wordmark to kompaktStyle(56, 52, FontWeight.Black),
     )
