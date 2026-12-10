@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.sessions
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import androidx.compose.foundation.layout.wrapContentHeight
+import dev.hermeskotlin.designsystem.components.DrawerList
 import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.components.DashedDivider
 import dev.hermeskotlin.designsystem.isEInkDevice
@@ -3008,7 +3010,15 @@ private fun ListLabel(text: String, color: Color = Theme[colors][textTertiary]) 
         style = Theme[typography][eyebrow],
         color = color,
         maxLines = 1,
-        modifier = Modifier.padding(start = 10.dp, top = 12.dp, bottom = 6.dp).semantics { heading() },
+        modifier = (
+            if (isEInkDevice) {
+                // The list stands 8 dp in from the drawer's edge.
+                Modifier.padding(top = DrawerList.SectionGap).heightIn(min = DrawerList.HeaderHeight).wrapContentHeight(Alignment.CenterVertically)
+                    .padding(start = DrawerList.Start - 8.dp)
+            } else {
+                Modifier.padding(start = 10.dp, top = 12.dp, bottom = 6.dp)
+            }
+        ).semantics { heading() },
     )
 }
 
@@ -3021,8 +3031,9 @@ private fun SectionToggle(title: String, count: Int, collapsed: Boolean, show: S
     val state = stringResource(if (collapsed) Res.string.sessions_collapsed else Res.string.sessions_expanded)
     Row(
         Modifier
+            .then(if (isEInkDevice) Modifier.padding(top = DrawerList.SectionGap) else Modifier)
             .fillMaxWidth()
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = if (isEInkDevice) DrawerList.HeaderHeight else MinTouchTarget)
             .clip(RoundedCornerShape(Theme[radii][radiusSmall]))
             .handCursor()
             .clickable(onClickLabel = if (collapsed) show else hide, role = Role.Button, onClick = onToggle)
@@ -3030,7 +3041,7 @@ private fun SectionToggle(title: String, count: Int, collapsed: Boolean, show: S
                 heading()
                 stateDescription = state
             }
-            .padding(start = 10.dp, end = 10.dp, top = 6.dp),
+            .padding(start = if (isEInkDevice) DrawerList.Start - 8.dp else 10.dp, end = 10.dp, top = if (isEInkDevice) 0.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3153,7 +3164,7 @@ internal fun SessionRow(
         // A Kompakt's lists set rows apart with a dashed line under each, not with spacing alone.
         return Column {
             SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
-            DashedDivider()
+            DashedDivider(start = DrawerList.Start - 8.dp)
         }
     }
     if (menu == null) return SessionRowContent(session, selected, showSnippet, status, draft, projectLabel, thread, selectionMode, checked, onDiscClick, onClick, onActions, modifier)
@@ -3260,7 +3271,7 @@ private fun SessionRowContent(
         modifier
             .fillMaxWidth()
             .then(if (selectionMode) Modifier.padding(vertical = 1.5.dp) else Modifier)
-            .heightIn(min = MinTouchTarget)
+            .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else MinTouchTarget)
             .clip(shape)
             .then(
                 when {

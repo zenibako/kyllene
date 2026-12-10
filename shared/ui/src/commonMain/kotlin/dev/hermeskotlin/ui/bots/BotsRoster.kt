@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.handCursor
+import dev.hermeskotlin.designsystem.components.DrawerList
 import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import dev.hermeskotlin.designsystem.components.DashedDivider
 import dev.hermeskotlin.designsystem.isEInkDevice
@@ -250,7 +251,7 @@ fun BotsRoster(
                     // A Kompakt's lists set rows apart with the stock dashed line.
                     Column {
                         card(bot, hidden, Modifier.fillMaxWidth())
-                        DashedDivider(start = 16.dp)
+                        DashedDivider(start = DrawerList.Start - 14.dp)
                     }
                 } else {
                     card(bot, hidden, Modifier.fillMaxWidth().padding(bottom = 3.dp))
@@ -262,7 +263,7 @@ fun BotsRoster(
             modifier = Modifier.fillMaxSize(),
             state = list,
             // Room to scroll the last cards out from under the floating footer.
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp + ScrollbarColumn, top = 4.dp, bottom = LocalFooterInset.current),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp + ScrollbarColumn, top = if (isEInkDevice) 0.dp else 4.dp, bottom = LocalFooterInset.current),
         ) {
             if (top != null) item(key = "top") { top() }
             // Row keys carry a ':', which no profile name has, so a bot named like a key can't collide.
@@ -373,7 +374,11 @@ fun BotsRoster(
 @Composable
 private fun SectionHeader(title: String, top: Dp, action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).padding(start = 6.dp, top = top),
+        Modifier.fillMaxWidth().then(
+            // The list stands 14 dp in from the drawer's edge.
+            if (isEInkDevice) Modifier.padding(start = DrawerList.Start - 14.dp, top = DrawerList.SectionGap).heightIn(min = DrawerList.HeaderHeight)
+            else Modifier.heightIn(min = MinTouchTarget).padding(start = 6.dp, top = top),
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -493,7 +498,7 @@ private fun BotCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = MinTouchTarget)
+                .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else MinTouchTarget)
                 .clip(shape)
                 .background(if (selected) Theme[colors][accentSoft] else Color.Transparent)
                 // E Ink: the open bot is outlined, as its soft tint is plain white there.

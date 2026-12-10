@@ -1,6 +1,9 @@
 package dev.hermeskotlin.ui.sessions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.wrapContentHeight
+import dev.hermeskotlin.designsystem.components.DashedDivider
+import dev.hermeskotlin.designsystem.components.DrawerList
 import androidx.compose.ui.graphics.Shape
 import dev.hermeskotlin.designsystem.onInverse
 import dev.hermeskotlin.designsystem.inverse
@@ -508,8 +511,8 @@ internal fun MobileHubView(
             .fillMaxSize()
             .arrowFocus()
             .verticalScroll(rememberScrollState())
-            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = LocalFooterInset.current),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = 14.dp, end = 14.dp, top = if (isEInkDevice) 0.dp else 6.dp, bottom = LocalFooterInset.current),
+        verticalArrangement = Arrangement.spacedBy(if (isEInkDevice) 0.dp else 16.dp),
     ) {
         if (activity.isNotEmpty()) {
             HubGroup(stringResource(Res.string.sessions_hub_activity), activity)
@@ -523,6 +526,29 @@ internal fun MobileHubView(
 @Composable
 private fun HubGroup(title: String, entries: List<HubEntry>) {
     val shape = RoundedCornerShape(Theme[radii][radiusLarge])
+    if (isEInkDevice) {
+        // A Kompakt's Hub reads as Chats and Bots do: small capitals, then rows with a dashed line under each,
+        // no card. The page stands 14 dp in from the drawer's edge.
+        Column {
+            Text(
+                title.uppercase(),
+                style = Theme[typography][eyebrow],
+                color = Theme[colors][textTertiary],
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(top = DrawerList.SectionGap)
+                    .heightIn(min = DrawerList.HeaderHeight)
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .padding(start = DrawerList.Start - 14.dp)
+                    .semantics { heading() },
+            )
+            entries.forEach { entry ->
+                HubRow(entry)
+                DashedDivider(start = DrawerList.Start - 14.dp)
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             title.uppercase(),
@@ -562,12 +588,13 @@ private fun HubRow(entry: HubEntry) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = if (isEInkDevice) DrawerList.RowHeight else 60.dp)
             .background(if (entry.selected) Theme[colors][accentSoft] else Color.Transparent)
+            .then(if (entry.selected && isEInkDevice) Modifier.border(2.dp, Theme[colors][text], RoundedCornerShape(12.dp)) else Modifier)
             .handCursor()
             .clickable(interaction, indication = rememberHoverIndication(Theme[colors][text]), role = Role.Button, onClick = entry.onClick)
             .semantics { if (entry.selected) selected = true }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (isEInkDevice) 2.dp else 12.dp, vertical = if (isEInkDevice) 6.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -588,14 +615,14 @@ private fun HubRow(entry: HubEntry) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 entry.title,
-                style = Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
+                style = if (isEInkDevice) Theme[typography][body] else Theme[typography][body].copy(fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
                 color = Theme[colors][text],
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 entry.subtitle,
-                style = Theme[typography][bodySmall].copy(fontSize = 12.5.sp),
+                style = if (isEInkDevice) Theme[typography][caption] else Theme[typography][bodySmall].copy(fontSize = 12.5.sp),
                 color = Theme[colors][textTertiary],
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
