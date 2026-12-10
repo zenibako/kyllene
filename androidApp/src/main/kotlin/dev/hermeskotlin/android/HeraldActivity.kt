@@ -3,10 +3,6 @@ package dev.hermeskotlin.android
 import android.Manifest
 import dev.hermeskotlin.designsystem.StillScrolling
 import android.content.Intent
-import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.MotionDurationScale
-import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.CompositionContext
 import android.view.KeyEvent
 import dev.hermeskotlin.designsystem.VolumePaging
 import dev.hermeskotlin.designsystem.isEInkDevice
@@ -143,24 +139,6 @@ class HeraldActivity : FragmentActivity() {
         }
     }
 
-    /**
-     * On a Kompakt, a recomposer whose animations take no time (MotionDurationScale 0, as with the system's
-     * "animations off"): sheets, screens, fades and scrolls land in one redraw instead of a slide the E Ink panel
-     * smears across many. Null elsewhere, which keeps the window's own.
-     */
-    private fun stillRecomposer(): CompositionContext? {
-        if (!isEInkDevice) return null
-        val context = AndroidUiDispatcher.CurrentThread + StillMotion
-        val recomposer = Recomposer(context)
-        lifecycleScope.launch(context) {
-            try {
-                recomposer.runRecomposeAndApplyChanges()
-            } finally {
-                recomposer.cancel()
-            }
-        }
-        return recomposer
-    }
 
     // On a Kompakt, volume up and down page the list or chat on screen, as the stock apps' lists page; with nothing
     // to page they change the volume. The key-up is kept too, so the volume doesn't move as well.
@@ -339,7 +317,3 @@ class HeraldActivity : FragmentActivity() {
     }
 }
 
-/** Every animation done at once. */
-private object StillMotion : MotionDurationScale {
-    override val scaleFactor = 0f
-}
