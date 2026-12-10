@@ -1,6 +1,9 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.text
+import androidx.compose.foundation.border
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -106,6 +109,8 @@ fun CodeView(
                         Modifier
                             .fillMaxWidth()
                             .then(if (number == focusLine) Modifier.background(focusColor) else Modifier)
+                            // E Ink: the soft fill is white, so the linked line is outlined instead.
+                            .then(if (number == focusLine && isEInkDevice) Modifier.border(2.dp, Theme[colors][dev.hermeskotlin.designsystem.text]) else Modifier)
                             .padding(end = 12.dp),
                     ) {
                         // Left out of a selection, so copied lines come without their numbers.

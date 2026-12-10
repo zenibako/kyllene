@@ -162,7 +162,7 @@ fun <T> SegmentedControl(
                         Text(
                             it,
                             style = Theme[typography][code].copy(fontSize = 11.sp),
-                            color = if (isSelected) Theme[colors][textTertiary] else Theme[colors][textMuted],
+                            color = if (isSelected) Theme[colors][if (isEInkDevice) onInverse else textTertiary] else Theme[colors][textMuted],
                             maxLines = 1,
                         )
                     }

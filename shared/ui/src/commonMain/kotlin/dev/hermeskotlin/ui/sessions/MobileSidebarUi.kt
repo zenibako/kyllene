@@ -1,6 +1,8 @@
 package dev.hermeskotlin.ui.sessions
 
 import androidx.compose.foundation.background
+import dev.hermeskotlin.designsystem.components.VerticalScrollbar
+import dev.hermeskotlin.designsystem.components.ScrollbarColumn
 import androidx.compose.foundation.layout.wrapContentHeight
 import dev.hermeskotlin.designsystem.components.DashedDivider
 import dev.hermeskotlin.designsystem.components.DrawerList
@@ -507,12 +509,15 @@ internal fun MobileHubView(
     val activityPages = setOf(SidebarPage.Inbox, SidebarPage.Scheduled, SidebarPage.Archived)
     val activity = entries.filter { it.page in activityPages }
     val agent = entries.filter { it.page !in activityPages }
+    val scroll = rememberScrollState()
+    // E Ink: the list has the pager's column beside it, so ▲/▼ and the volume keys page it as they do Chats and Bots.
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
             .arrowFocus()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 14.dp, end = 14.dp, top = if (isEInkDevice) 0.dp else 6.dp, bottom = LocalFooterInset.current),
+            .verticalScroll(scroll)
+            .padding(start = 14.dp, end = 14.dp + ScrollbarColumn, top = if (isEInkDevice) 0.dp else 6.dp, bottom = LocalFooterInset.current),
         verticalArrangement = Arrangement.spacedBy(if (isEInkDevice) 0.dp else 16.dp),
     ) {
         if (activity.isNotEmpty()) {
@@ -521,6 +526,8 @@ internal fun MobileHubView(
         if (agent.isNotEmpty()) {
             HubGroup(stringResource(Res.string.sessions_hub_agent), agent)
         }
+    }
+    VerticalScrollbar(scroll, Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(bottom = LocalFooterInset.current))
     }
 }
 

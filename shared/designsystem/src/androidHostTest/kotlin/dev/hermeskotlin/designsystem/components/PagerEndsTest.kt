@@ -24,3 +24,17 @@ class PagerEndsTest {
         assertEquals(true to true, pagerEnds(reverse = true, canScrollForward = true, canScrollBackward = true))
     }
 }
+
+class PageDistanceTest {
+    @Test
+    fun aPageCoversOnlyTheReadablePart() {
+        // 500 px of list with 150 px under the floating message box: a page moves 85% of the 350 px left.
+        assertEquals(297.5f, pageDistance(viewport = 500, before = 0, after = 150))
+        assertEquals(425f, pageDistance(viewport = 500, before = 0, after = 0))
+    }
+
+    @Test
+    fun aMostlyCoveredListStillMoves() {
+        assertEquals(125f * 0.85f, pageDistance(viewport = 500, before = 0, after = 480))
+    }
+}

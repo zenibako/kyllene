@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.assistant
 
 import dev.hermeskotlin.ui.ReleaseFocusWhenKeyboardPutAway
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -180,7 +181,7 @@ fun AssistantPanel(
             LocalAccentPalette provides palette,
             LocalAppSettings provides settings,
             LocalCodeWrap provides settings.wrapCode,
-            LocalGlow provides settings.glow,
+            LocalGlow provides (settings.glow && !isEInkDevice),
             LocalDensity provides Density(density.density, density.fontScale * settings.textSize.scale),
         ) {
             ProvideAppWords { Panel(model, microphoneAllowed, onOpenHerald, onAllowMicrophone, onOpenScreenSettings, onClose) }

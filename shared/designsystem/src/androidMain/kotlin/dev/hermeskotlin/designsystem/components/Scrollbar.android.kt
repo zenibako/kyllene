@@ -104,6 +104,10 @@ private fun LazyListState.thumb(): Thumb? {
     return Thumb(top, length, ends.first, ends.second)
 }
 
+/** How far one page moves: [PAGE] of the part of a [viewport] its content padding leaves readable. */
+internal fun pageDistance(viewport: Int, before: Int, after: Int): Float =
+    (viewport - before - after).coerceAtLeast(viewport / 4) * PAGE
+
 /**
  * Whether ▲ and ▼ have somewhere to go, from which ways the list can scroll; null when it can't scroll at all.
  * A reversed list's forward is up the screen.
@@ -115,7 +119,8 @@ internal fun pagerEnds(reverse: Boolean, canScrollForward: Boolean, canScrollBac
 
 private fun CoroutineScope.pageBy(state: LazyListState, direction: Int) = launch {
     val info = state.layoutInfo
-    val view = (info.viewportEndOffset - info.viewportStartOffset) * PAGE
+    // Only what's readable: content padding (a chat's room under the floating message box) is covered.
+    val view = pageDistance(info.viewportEndOffset - info.viewportStartOffset, info.beforeContentPadding, info.afterContentPadding)
     // In a reversed list a positive scroll moves toward the top of the screen.
     // Held as one scroll over the next frames, so a list that follows its end (a chat) sees the reader move away
     // while the scroll is still in progress rather than pulling the view back down after it.

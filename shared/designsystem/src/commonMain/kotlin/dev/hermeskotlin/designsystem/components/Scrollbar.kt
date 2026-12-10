@@ -1,6 +1,13 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
+import dev.hermeskotlin.designsystem.VolumePaging
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.tween
@@ -100,7 +107,7 @@ fun ScrollbarBox(state: ScrollState, modifier: Modifier = Modifier, bottomInset:
  * thin thumb, faint until the mouse is on it; dragged, or clicked beside it to jump there. A phone shows none.
  */
 fun Modifier.scrollbar(state: ScrollState): Modifier = composed {
-    if (!LocalDesktopLayout.current) return@composed this
+    if (!LocalDesktopLayout.current) return@composed if (isEInkDevice) volumePaged(state) else this
     val ink = Theme[colors][text]
     var hot by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (hot) 0.40f else 0.18f, tween(200))
@@ -181,3 +188,27 @@ private val MIN_THUMB = 32.dp
 /** A scrollbar to drag on the desktop, for a row scrolled sideways with [state]; a phone scrolls by touch and shows none. */
 @Composable
 expect fun HorizontalScrollbar(state: ScrollState, modifier: Modifier = Modifier)
+
+/**
+ * E Ink: a column with no room for a pager still pages with the volume keys while it is on screen and can scroll,
+ * ahead of whatever was in view before it (a request panel over the chat).
+ */
+@Composable
+private fun Modifier.volumePaged(state: ScrollState): Modifier {
+    val scope = rememberCoroutineScope()
+    val onPaged = LocalScrollbarPaging.current
+    val pager = remember(state) {
+        VolumePaging.Pager { direction ->
+            onPaged()
+            scope.launch { state.scroll { scrollBy(direction * state.viewportSize * 0.85f) } }
+        }
+    }
+    DisposableEffect(pager) {
+        VolumePaging.add(pager)
+        onDispose { VolumePaging.remove(pager) }
+    }
+    return onGloballyPositioned {
+        val bounds = it.boundsInWindow()
+        VolumePaging.shown(pager, bounds.width > 0f && bounds.height > 0f && (state.canScrollForward || state.canScrollBackward))
+    }
+}
