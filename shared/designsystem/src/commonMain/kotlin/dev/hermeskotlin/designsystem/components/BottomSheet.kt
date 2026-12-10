@@ -1,6 +1,7 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.fadeIn
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -304,6 +305,9 @@ private fun PhoneSheet(visible: Boolean, onDismiss: () -> Unit, content: @Compos
         Box(Modifier.fillMaxWidth().statusBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
             Sheet(
                 Modifier
+                    // E Ink: the sheet is drawn only once it has come to rest, so it appears and goes in one
+                    // refresh instead of being caught at a frame or two on its way up or down.
+                    .then(if (eInk) Modifier.graphicsLayer { alpha = if (state.isIdle && state.currentDetent == SheetDetent.FullyExpanded) 1f else 0f } else Modifier)
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .background(Theme[colors][surfaceElevated], shape)
