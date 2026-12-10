@@ -504,7 +504,8 @@ private fun BotCard(
                 // E Ink: the open bot is outlined, as its soft tint is plain white there.
                 .then(if (selected && isEInkDevice) Modifier.border(2.dp, Theme[colors][text], shape) else Modifier)
                 .drawBehind {
-                    if (selected && tone == BotTone.Attention) {
+                    // E Ink: the selection outline already marks the row; the bar would merge with it.
+                    if (selected && tone == BotTone.Attention && !isEInkDevice) {
                         val edge = 3.dp.toPx()
                         val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - edge
                         drawRect(warningColor, topLeft = Offset(start, 0f), size = Size(edge, size.height))

@@ -314,7 +314,8 @@ internal fun MobileBottomDock(
                         .clip(DockShape())
                         .background(Theme[colors][surface2], DockShape())
                         .border(if (isEInkDevice) 2.dp else 1.dp, Theme[colors][stroke], DockShape())
-                        .padding(3.dp)
+                        // E Ink: the black active tab keeps 4 dp of white inside the dock's outline.
+                        .padding(if (isEInkDevice) 6.dp else 3.dp)
                         .onPreviewKeyEvent { event ->
                             if (!isDesktop || event.type != KeyEventType.KeyDown ||
                                 event.isAltPressed || event.isCtrlPressed || event.isMetaPressed

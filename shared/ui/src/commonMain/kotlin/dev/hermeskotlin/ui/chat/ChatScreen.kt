@@ -2451,7 +2451,8 @@ private fun Messages(
                     val foundOutline = if (message.key == found) {
                         Modifier.drawWithContent {
                             drawContent()
-                            val out = 6.dp.toPx()
+                            // E Ink: items are 10 dp apart, so the ring stays 4 dp out to leave white either side.
+                            val out = (if (isEInkDevice) 4.dp else 6.dp).toPx()
                             drawRoundRect(
                                 foundColor,
                                 topLeft = Offset(-out, -out),
@@ -3743,7 +3744,7 @@ private fun SlashSuggestions(
             backgroundColor(page)
         }
     }
-    ScrollbarBox(list, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp)) { LazyColumn(
+    ScrollbarBox(list, Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)) { LazyColumn(
         Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp)
@@ -3814,7 +3815,7 @@ internal fun SuggestedReplyChip(text: String, hazeState: HazeState?, onUse: () -
     }
     Row(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(
                 shape,
@@ -3926,7 +3927,7 @@ internal fun MentionSuggestions(
     }
     Column(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(
                 shape,
@@ -4162,7 +4163,7 @@ private fun NoticeBanner(notice: GatewayNotice, onDismiss: (String) -> Unit) {
 
 @Composable
 private fun Banner(message: String, actionLabel: String?, onAction: () -> Unit, icon: ImageVector? = null, tint: Color? = null) {
-    Surface(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()) {
+    Surface(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (isEInkDevice) 8.dp else 4.dp).fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // A problem by default; [icon] says it's a state instead.
             UnstyledIcon(

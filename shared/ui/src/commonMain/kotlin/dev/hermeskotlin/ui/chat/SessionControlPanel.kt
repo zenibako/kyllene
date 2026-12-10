@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.chat
 
 import dev.hermeskotlin.ui.frostedPanel
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -227,7 +228,7 @@ private fun Strip(control: SessionControl, hazeState: HazeState, onOpen: () -> U
     }
     Row(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = if (isEInkDevice) 8.dp else 0.dp)
             .fillMaxWidth()
             .frostedPanel(shape, Theme[colors][surfaceElevated].copy(alpha = 0.85f), Theme[colors][strokeStrong], Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = frosted))
             .handCursor()
@@ -718,7 +719,8 @@ private fun Subgoals(goal: GoalControl, busy: ControlAction?, onAction: (Control
             ) {
                 goal.subgoals.forEachIndexed { index, subgoal ->
                     if (index > 0) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
+                        // E Ink: inset, so the line doesn't join the list's outline.
+                        Box(Modifier.padding(horizontal = if (isEInkDevice) 12.dp else 0.dp).fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
                     }
                     Row(
                         Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
@@ -985,6 +987,8 @@ private fun StatusCallout(text: String, accentBar: Color) {
             .background(Theme[colors][surface])
             .border(1.dp, Theme[colors][stroke], shape)
             .drawBehind {
+                // E Ink: the stripe would run into the outline as one thick black edge.
+                if (isEInkDevice) return@drawBehind
                 val barWidth = 3.dp.toPx()
                 val left = if (layoutDirection == LayoutDirection.Rtl) size.width - barWidth else 0f
                 drawRect(accentBar, topLeft = Offset(left, 0f), size = Size(barWidth, size.height))

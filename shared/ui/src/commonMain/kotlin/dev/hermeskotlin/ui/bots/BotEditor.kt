@@ -1,6 +1,7 @@
 package dev.hermeskotlin.ui.bots
 
 import dev.hermeskotlin.designsystem.components.Tooltip
+import dev.hermeskotlin.designsystem.isEInkDevice
 import dev.hermeskotlin.designsystem.components.handCursor
 
 import androidx.compose.foundation.background
@@ -340,7 +341,7 @@ fun BotEditor(
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Theme[colors][stroke]))
                         val minTarget = MinTouchTarget
-                        val tileGap = if (desktopLayout) 6.dp else 4.dp
+                        val tileGap = if (desktopLayout || isEInkDevice) 6.dp else 4.dp
                         BoxWithConstraints(
                             Modifier
                                 .fillMaxWidth()

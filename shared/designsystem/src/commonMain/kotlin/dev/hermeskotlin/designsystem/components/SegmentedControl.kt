@@ -96,7 +96,8 @@ fun <T> SegmentedControl(
                 drawRoundRect(track, topLeft = Offset(0f, inset), size = Size(size.width, h), cornerRadius = corner)
                 drawRoundRect(ring, topLeft = Offset(0f, inset), size = Size(size.width, h), cornerRadius = corner, style = Stroke((if (isEInkDevice) 2.dp else 1.dp).toPx()))
             }
-            .padding(horizontal = 3.dp)
+            // E Ink: the black thumb keeps 4 dp of white inside the 2 dp ring.
+            .padding(horizontal = if (isEInkDevice) 6.dp else 3.dp)
             // Left and Right step to the next option on the desktop, as a radio group's arrows do.
             .then(
                 if (LocalDesktopLayout.current && enabled) {
@@ -133,7 +134,7 @@ fun <T> SegmentedControl(
                 Row(
                     Modifier
                         .fillMaxSize()
-                        .padding(vertical = 7.dp)
+                        .padding(vertical = if (isEInkDevice) 10.dp else 7.dp)
                         .clip(CircleShape)
                         .background(fill, CircleShape)
                         .border(1.dp, edge, CircleShape)
