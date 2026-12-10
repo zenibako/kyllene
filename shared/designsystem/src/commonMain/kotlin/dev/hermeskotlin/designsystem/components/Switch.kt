@@ -1,6 +1,8 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.border
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,7 +34,11 @@ fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
     // A desktop's switch is drawn to a mouse's scale, as desktop settings draw theirs; a phone's to a thumb's.
     val desktop = LocalDesktopLayout.current
     val offset by animateDpAsState(if (checked) (if (desktop) 16.dp else 18.dp) else 0.dp)
-    Box(modifier.size(width = if (desktop) 36.dp else 46.dp, height = if (desktop) 20.dp else 28.dp).background(track, CircleShape).padding(if (desktop) 2.dp else 3.dp)) {
-        Box(Modifier.offset(x = offset).size(if (desktop) 16.dp else 22.dp).background(thumb, CircleShape))
+    // E Ink, as the stock toggles: off is a white track with a 2 dp black outline and a black thumb; on is a black
+    // track with a white thumb.
+    val outline = if (isEInkDevice) Modifier.border(2.dp, Theme[colors][textTertiary], CircleShape) else Modifier
+    val eInkTrack = if (isEInkDevice && !checked) Theme[colors][onAccent] else track
+    Box(modifier.size(width = if (desktop) 36.dp else 46.dp, height = if (desktop) 20.dp else 28.dp).background(eInkTrack, CircleShape).then(outline).padding(if (desktop) 2.dp else if (isEInkDevice) 4.dp else 3.dp)) {
+        Box(Modifier.offset(x = if (isEInkDevice && checked) 18.dp else offset).size(if (desktop) 16.dp else if (isEInkDevice) 20.dp else 22.dp).background(thumb, CircleShape))
     }
 }

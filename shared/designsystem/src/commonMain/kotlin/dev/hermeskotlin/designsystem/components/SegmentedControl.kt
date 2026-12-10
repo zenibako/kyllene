@@ -1,6 +1,8 @@
 package dev.hermeskotlin.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
+import dev.hermeskotlin.designsystem.onInverse
+import dev.hermeskotlin.designsystem.isEInkDevice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
@@ -92,7 +94,7 @@ fun <T> SegmentedControl(
                 val h = size.height - inset * 2
                 val corner = CornerRadius(h / 2)
                 drawRoundRect(track, topLeft = Offset(0f, inset), size = Size(size.width, h), cornerRadius = corner)
-                drawRoundRect(ring, topLeft = Offset(0f, inset), size = Size(size.width, h), cornerRadius = corner, style = Stroke(1.dp.toPx()))
+                drawRoundRect(ring, topLeft = Offset(0f, inset), size = Size(size.width, h), cornerRadius = corner, style = Stroke((if (isEInkDevice) 2.dp else 1.dp).toPx()))
             }
             .padding(horizontal = 3.dp)
             // Left and Right step to the next option on the desktop, as a radio group's arrows do.
@@ -118,7 +120,8 @@ fun <T> SegmentedControl(
             val interaction = remember { MutableInteractionSource() }
             val fill by animateColorAsState(if (isSelected) Theme[colors][thumb] else Color.Transparent)
             val edge by animateColorAsState(if (isSelected) Theme[colors][strokeStrong] else Color.Transparent)
-            val content = (if (isSelected) Theme[colors][text] else Theme[colors][textTertiary]).let { if (enabled) it else it.copy(alpha = it.alpha * 0.5f) }
+            // E Ink: the picked option is filled black, so its label is white.
+            val content = (if (isSelected) Theme[colors][if (isEInkDevice) onInverse else text] else Theme[colors][textTertiary]).let { if (enabled) it else it.copy(alpha = it.alpha * 0.5f) }
             Box(
                 Modifier
                     .weight(1f)
@@ -142,7 +145,10 @@ fun <T> SegmentedControl(
                     optionIcon(option)?.let { UnstyledIcon(it, contentDescription = null, tint = content, modifier = Modifier.size(13.dp)) }
                     Text(
                         optionLabel(option),
-                        style = Theme[typography][label].copy(fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+                        style = Theme[typography][label].copy(
+                            fontSize = if (isEInkDevice) 15.sp else 13.sp,
+                            fontWeight = if (isEInkDevice) FontWeight.Black else if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
                         color = content,
                         // Large text wraps to a second line rather than cutting the label off; the track grows.
                         maxLines = 2,
