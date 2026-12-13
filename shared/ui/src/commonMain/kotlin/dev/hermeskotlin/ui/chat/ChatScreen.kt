@@ -60,6 +60,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
@@ -205,6 +207,7 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -527,7 +530,10 @@ fun ChatScreen(
             notice = null
         }
     }
-    val attachmentPicker = rememberAttachmentPicker(onPicked = viewModel::addAttachments, onError = viewModel::showAttachmentError)
+    // Cancel unfinished file reads before their results can land in another chat's composer.
+    val attachmentPicker = key(conversationKey, target.nonce) {
+        rememberAttachmentPicker(onPicked = viewModel::addAttachments, onError = viewModel::showAttachmentError)
+    }
     val microphone = rememberMicrophonePermission()
     val startVoiceChat = { ringback: Boolean ->
         microphone.withMicrophone(onDenied = { notice = voiceNeedsMic }) {
@@ -929,6 +935,8 @@ internal fun ChatView(
     val commentHost = remember(comments, actions, composerShown) {
         if (!composerShown) return@remember null
         object : CommentHost {
+            override fun canAskAside() = actions.canAskAside()
+
             override fun onSelection(action: SelectionAction, source: CommentSource, anchor: SelectionAnchor) {
                 when (action) {
                     SelectionAction.Comment -> focusComment = actions.addComment(source, anchor)
@@ -1147,7 +1155,8 @@ internal fun ChatView(
             val listed = remember(state.messages, showReasoning) { state.messages.withoutBlankReplies(showReasoning) }
             // The matched messages by key, so older history loading above them keeps the one shown; worked out only
             // while the bar is open, not on every streamed word.
-            val matches = remember(listed.size, listed.lastOrNull()?.key, findText, findOpen) {
+            val settled = listed.takeIf { findOpen && !state.running }
+            val matches = remember(listed.size, listed.lastOrNull()?.key, settled, findText, findOpen) {
                 if (findOpen) findMatches(listed, findText).map { listed[it].key } else emptyList()
             }
             var foundKey by remember { mutableStateOf<String?>(null) }
@@ -1326,6 +1335,7 @@ internal fun ChatView(
                             key(conversationKey) {
                                 Messages(
                                     listed,
+                                    transcript = state.messages,
                                     conversationKey = conversationKey,
                                     savedViewport = savedViewport,
                                     onSaveViewport = onSaveViewport,
@@ -1339,6 +1349,7 @@ internal fun ChatView(
                                     actions = actions,
                                     connected = connected,
                                     // A saved copy may lack what changed since; edits wait for the gateway's transcript.
+                                    canReact = connected && state.replyReactionsSupported,
                                     canChange = state.canChangeChat(connected && state.savedCopyAt == null),
                                     editing = editing,
                                     replaceable = state.replaceableAdmissions - state.replacingAdmissions,
@@ -1683,9 +1694,9 @@ private fun ColumnScope.Dock(
                 canStop = connected && state.running,
             )
         }
-        if (!state.running) TodoPanel(state.todos, live = state.todosLive, hazeState = panelHaze)
+        if (!state.running) TodoPanel(state.todos.takeUnless { state.planDismissed }, state.todosLive, panelHaze, actions::dismissPlan)
         // The chat's automation sits here whether or not a turn runs: the goal works on its own between turns.
-        SessionControlStrip(state.control, panelHaze, onOpen = onOpenControl)
+        SessionControlStrip(state.control.takeUnless { state.controlDismissed }, panelHaze, onOpenControl, actions::dismissControl)
 
         if (state.inputRequests.isNotEmpty()) {
             // The task's Stop is on the live task card above.
@@ -2175,6 +2186,7 @@ internal fun openingPlace(messages: List<ChatMessage>, saved: TranscriptViewport
 @Composable
 private fun Messages(
     messages: List<ChatMessage>,
+    transcript: List<ChatMessage>,
     conversationKey: Any?,
     savedViewport: () -> TranscriptViewport?,
     onSaveViewport: ((TranscriptViewport) -> Unit)?,
@@ -2192,6 +2204,7 @@ private fun Messages(
     actions: ChatActions,
     connected: Boolean,
     canChange: Boolean,
+    canReact: Boolean,
     editing: String?,
     /** The queued admissions the gateway offers to replace ([ChatState.replaceableAdmissions]). */
     replaceable: Set<String> = emptySet(),
@@ -2209,14 +2222,14 @@ private fun Messages(
     gatewayCards: List<AgentScreens.GatewayCard> = emptyList(),
 ) {
     var confirm by remember { mutableStateOf<Pair<MessageChange, String>?>(null) }
-    val lastPrompt = messages.lastOrNull { it is ChatMessage.User }?.key
+    val lastPrompt = (transcript.lastOrNull { it is ChatMessage.User } as? ChatMessage.User)?.takeUnless { it.hidden }?.key
     val lastReply = messages.lastOrNull {
         it is ChatMessage.Assistant && (it.text.isNotBlank() || it.commentary.isNotEmpty())
     }?.key
     val faces = LocalBotFaces.current
     val partners = remember(messages, faces) { messages.map { exchangePartner(it, faces) } }
     // The rewind rules read only the messages; a queued edit, the admissions the gateway can replace too.
-    val chat = remember(messages, replaceable) { ChatState(messages = messages, replaceableAdmissions = replaceable) }
+    val chat = remember(transcript, replaceable) { ChatState(messages = transcript, replaceableAdmissions = replaceable) }
     ConfirmChange(confirm, canChange, lastPrompt, chat, actions, onDismiss = { confirm = null })
     // Edit and branch only show while the chat can change; each asks before it does anything.
     fun ask(change: MessageChange, key: String): (() -> Unit)? = if (canChange) ({ confirm = change to key }) else null
@@ -2517,7 +2530,7 @@ private fun Messages(
                                     readingPaused = readingPaused,
                                     onReadAloud = if (canReadAloud) ({ text -> actions.readAloud(message.key, text) }) else null,
                                     onStopReading = actions::stopReading,
-                                    onReact = if (connected && chat.replyReactionsSupported) {
+                                    onReact = if (canReact) {
                                         { reaction -> actions.reactToReply(message.key, reaction) }
                                     } else null,
                                     onPauseReading = actions::pauseReading,
@@ -2556,10 +2569,11 @@ private fun Messages(
                     },
             )
         }
+        val reduceMotion = !isDesktop && scope.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
         AnimatedVisibility(
             visible = awayFromBottom,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
+            enter = if (reduceMotion) EnterTransition.None else fadeIn() + scaleIn(),
+            exit = if (reduceMotion) ExitTransition.None else fadeOut() + scaleOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp + controlsInset - if (controlHaze != null) TranscriptControlRim else 0.dp),
         ) {
@@ -2572,7 +2586,13 @@ private fun Messages(
                     onClick = {
                         readerNavigated = true
                         scope.launch {
-                            listState.animateToEnd()
+                            if (reduceMotion) {
+                                val last = listState.layoutInfo.totalItemsCount - 1
+                                if (last < 0) return@launch
+                                listState.scrollToItem(last, LIST_END)
+                            } else {
+                                listState.animateToEnd()
+                            }
                             pinned = true
                         }
                     },
@@ -2583,7 +2603,7 @@ private fun Messages(
                         .clip(shape)
                         .background(if (newBelow) Theme[colors][accent] else Theme[colors][surfaceElevated])
                         .border(1.dp, if (newBelow) Theme[colors][accent] else Theme[colors][strokeStrong], shape)
-                        .animateContentSize(),
+                        .then(if (reduceMotion) Modifier else Modifier.animateContentSize()),
                     indication = rememberHoverIndication(Theme[colors][textColor]),
                 ) {
                     // Says "New reply" when something arrived below, not only by the arrow.
@@ -2744,7 +2764,7 @@ internal fun List<ChatMessage>.replyArrivedWithPage(previous: List<ChatMessage>,
 }
 
 /**
- * True when this list differs from [previous] only because one or more finished side-task cards were dismissed,
+ * True when this list differs from [previous] only because one or more finished command cards were dismissed,
  * with no new prompt, reply or command text arriving in the same update.
  */
 internal fun List<ChatMessage>.onlyDismissedSideCardsFrom(previous: List<ChatMessage>): Boolean {
@@ -2942,6 +2962,12 @@ internal fun UserBubble(
     /** It's in the composer being edited. */
     editing: Boolean,
 ) {
+    if (message.hidden) {
+        message.check?.let {
+            UnsettledActions(it, message.key, actions, connected, allowEdit = false, reaction = ReplyReaction.fromPrompt(message.text))
+        }
+        return
+    }
     val shape = userBubbleShape()
     val clipboard = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
@@ -3149,12 +3175,20 @@ internal fun deliveryLabel(check: SendCheck): StringResource = when (check) {
  * Resend first warns it could run twice.
  */
 @Composable
-private fun UnsettledActions(check: SendCheck, key: String, actions: ChatActions, connected: Boolean) {
+private fun UnsettledActions(
+    check: SendCheck,
+    key: String,
+    actions: ChatActions,
+    connected: Boolean,
+    allowEdit: Boolean = true,
+    reaction: ReplyReaction? = null,
+) {
     var confirmResend by remember(key) { mutableStateOf(false) }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
+        reaction?.let { Text(it.label(), style = Theme[typography][caption], color = Theme[colors][textTertiary]) }
         Text(
             stringResource(deliveryLabel(check)),
             style = Theme[typography][caption],
@@ -3169,8 +3203,13 @@ private fun UnsettledActions(check: SendCheck, key: String, actions: ChatActions
             }
             SendCheck.NotReceived -> {
                 DeliveryChip(stringResource(Res.string.chat_resend), Lucide.RotateCw, enabled = connected, onClick = { actions.resend(key) })
-                DeliveryChip(stringResource(Res.string.chat_edit), Lucide.Pencil, onClick = { actions.editMessage(key) })
+                if (allowEdit) {
+                    DeliveryChip(stringResource(Res.string.chat_edit), Lucide.Pencil, onClick = { actions.editMessage(key) })
+                }
             }
+        }
+        if (!allowEdit && check != SendCheck.Checking) {
+            DeliveryChip(stringResource(Res.string.common_remove), Lucide.X, onClick = { actions.dismissReactionFollowUp(key) })
         }
     }
     Dialog(
@@ -3584,11 +3623,15 @@ private fun UnreadDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * With reasoning hidden, a finished reply of nothing but reasoning (a step that only thought) would be a bare header: it isn't listed.
+ * Hide generated follow-ups unless their delivery needs attention, and omit finished replies whose only
+ * content is reasoning when the reasoning setting is off.
  */
 internal fun List<ChatMessage>.withoutBlankReplies(showReasoning: Boolean): List<ChatMessage> =
-    if (showReasoning) this else filterNot {
-        it is ChatMessage.Assistant && !it.streaming && it.text.isBlank() && it.commentary.isEmpty() && it.tools.isEmpty() && it.error == null &&
+    filterNot {
+        if (it is ChatMessage.User) {
+            return@filterNot it.hidden && it.check == null
+        }
+        !showReasoning && it is ChatMessage.Assistant && !it.streaming && it.text.isBlank() && it.commentary.isEmpty() && it.tools.isEmpty() && it.error == null &&
             it.warning == null && it.outcome != TurnOutcome.Error && it.outcome != TurnOutcome.Interrupted
     }
 
@@ -3694,10 +3737,9 @@ private fun CommandOutput(message: ChatMessage.Command, onDismiss: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             when {
-                message.running && message.isSideTask -> Box(Modifier.size(MinTouchTarget), contentAlignment = Alignment.Center) {
+                message.running -> Box(Modifier.size(MinTouchTarget), contentAlignment = Alignment.Center) {
                     Spinner(Modifier.size(12.dp))
                 }
-                message.running -> Spinner(Modifier.size(12.dp))
                 message.canDismiss -> IconButton(Lucide.X, contentDescription = stringResource(Res.string.chat_dismiss), onClick = onDismiss)
             }
         }
@@ -4021,11 +4063,9 @@ internal fun Reasoning(text: String, streaming: Boolean) {
         expanded = expanded,
         onToggle = { expanded = !expanded },
     ) {
-        val body = @Composable {
+        PlatformCommentableSelection(onAction = null) {
             MarkdownText(text.trim(), streaming = streaming, textStyle = Theme[typography][bodySmall].copy(color = Theme[colors][textSecondary]))
         }
-        // On the desktop it's text to select and copy like the reply's, with the same right-click menu.
-        if (isDesktop) PlatformCommentableSelection(onAction = null, content = body) else body()
     }
 }
 
@@ -4475,7 +4515,7 @@ private fun onComposerKey(
     comments: List<PendingComment>,
 ): Boolean {
     val text = actions.composer.text.toString()
-    val prompts = { state.messages.filterIsInstance<ChatMessage.User>().map { it.text }.filter { it.isNotBlank() } }
+    val prompts = { state.messages.filterIsInstance<ChatMessage.User>().filterNot { it.hidden }.map { it.text }.filter { it.isNotBlank() } }
     when (key) {
         ComposerKey.Send, ComposerKey.Queue -> {
             val sendable = text.isNotBlank() || attachments.isNotEmpty() || comments.isNotEmpty()

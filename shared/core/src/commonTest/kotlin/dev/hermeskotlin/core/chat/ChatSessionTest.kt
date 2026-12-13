@@ -30,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -131,9 +132,60 @@ class ChatSessionTest {
         assertEquals(
             "I’ve read this. If we already agreed on a next step and it’s still pending, carry it out. " +
                 "Otherwise, end the turn silently with a no-op.\n\n" +
-                "The reply ends: \"Hi! What next?\"",
+                "The reply ends: \"Hi! What next?\"\u2063\u2063",
             prompt.param("text"),
         )
+    }
+
+    @Test
+    fun everyEmojiReactionSubmitsItsPromptAsHidden() = runTest {
+        for (reaction in ReplyReaction.entries) {
+            val (chat, transport) = resumedChat(backgroundScope, mapOf(
+                "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"${reaction.emoji}"}]}""",
+                "prompt.submit" to """{"status":"started"}""",
+            ))
+
+            chat.react("row-2", reaction) { true }
+
+            val prompt = transport.sent.value.single { it.isCall("prompt.submit") }
+            assertEquals("hidden", prompt.param("display_kind"))
+            assertEquals(reaction.prompt("Hi! What next?"), prompt.param("text"))
+            assertTrue(chat.state.value.messages.filterIsInstance<ChatMessage.User>().last().hidden)
+        }
+    }
+
+    @Test
+    fun aReactionQueuedOnTheSessionAuthorityIsHidden() = runTest {
+        checkDurablyQueuedReaction(ready = AUTHORITY_READY)
+    }
+
+    @Test
+    fun aForwardedReactionStaysQueuedWhenStoppingTheLocalTurn() = runTest {
+        checkDurablyQueuedReaction(ready = null)
+    }
+
+    private suspend fun TestScope.checkDurablyQueuedReaction(ready: String?) {
+        val (connection, transport) = setup(backgroundScope, mapOf(
+            "session.resume" to """{"session_id":"rt1","running":true,"execution_generation":1}""",
+            "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"🔍"}]}""",
+            "prompt.submit" to """{"status":"queued","admission_id":"admission","forwarded":${ready == null}}""",
+            "session.interrupt" to """{"status":"interrupted"}""",
+        ), ready = ready)
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope)
+        chat.start()
+        chat.state.first { it.runtimeSessionId == "rt1" && it.historyLoaded }
+
+        chat.react("row-2", ReplyReaction.Verify) { true }
+
+        val prompt = transport.awaitSent { it.isCall("prompt.submit") }
+        assertEquals("hidden", prompt.param("display_kind"))
+        assertEquals("true", prompt.param("queued"))
+        if (ready != null) assertNotNull(prompt.param("submission_id"))
+
+        assertEquals(emptyList(), chat.interrupt())
+        val queued = chat.state.value.messages.filterIsInstance<ChatMessage.User>().single { it.hidden }
+        assertTrue(queued.queued)
+        assertNull(queued.check)
     }
 
     @Test
@@ -439,6 +491,7 @@ class ChatSessionTest {
         val firstPrompt = transport.sent.value.single { it.isCall("prompt.submit") }.param("text")
         assertEquals(firstPrompt, failed.text)
         assertEquals(earlier, failed.text)
+        assertNull(chat.takeBack(failed.key))
         chat.retry()
         testScheduler.runCurrent()
         assertTrue(chat.state.value.messages.any { it.key == "row-3" })
@@ -474,7 +527,87 @@ class ChatSessionTest {
     }
 
     @Test
+    fun aLocallySentReactionDoesNotSettleTheNextIdenticalReaction() = runTest {
+        checkEarlierReactionDelivery(queued = false)
+    }
+
+    @Test
+    fun anEarlierQueuedReactionDoesNotSettleTheNextIdenticalReaction() = runTest {
+        checkEarlierReactionDelivery(queued = true)
+    }
+
+    private suspend fun TestScope.checkEarlierReactionDelivery(queued: Boolean) {
+        val prompt = checkNotNull(ReplyReaction.Acknowledge.prompt("Hi! What next?"))
+        val (chat, transport) = resumedChat(backgroundScope, mapOf(
+            "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"👍"}]}""",
+            "prompt.submit" to if (queued) """{"status":"queued"}""" else """{"status":"started","user_row_id":3}""",
+        ))
+        if (queued) {
+            transport.push(event("message.start", "rt1"))
+            chat.state.first { it.running }
+        }
+        chat.react("row-2", ReplyReaction.Acknowledge) { true }
+        if (!queued) {
+            transport.push(event("message.complete", "rt1", """{"text":"First reply","status":"complete"}"""))
+            testScheduler.runCurrent()
+        }
+
+        gateway.answer = { request ->
+            when {
+                request.method == "message.react" -> """{"row_id":2,"reactions":[]}"""
+                else -> null
+            }
+        }
+        chat.react("row-2", ReplyReaction.Acknowledge) { true }
+        gateway.answer = { request ->
+            when {
+                request.method == "message.react" -> """{"row_id":2,"reactions":[{"author":"user","emoji":"👍"}]}"""
+                else -> null
+            }
+        }
+        historyFails = true
+        val reacting = backgroundScope.async { chat.react("row-2", ReplyReaction.Acknowledge) { true } }
+        testScheduler.runCurrent()
+        assertEquals(2, transport.sent.value.count { it.isCall("prompt.submit") })
+        transport.serverClose(1006)
+        reacting.await()
+
+        history = history.removeSuffix("]}") + """,{"id":3,"role":"user","display_kind":"hidden","content":${JsonPrimitive(prompt)}}]}"""
+        historyFails = false
+        chat.retry()
+        testScheduler.runCurrent()
+
+        assertTrue(chat.state.value.messages.any { it is ChatMessage.User && it.check == SendCheck.Unknown })
+    }
+
+    @Test
     fun anUnconfirmedReactionFollowUpSettlesOnceTheTranscriptHasIt() = runTest {
+        checkSavedReactionDelivery(""" "display_kind":"hidden","display_content":"Withheld by the gateway" """)
+    }
+
+    @Test
+    fun anUnconfirmedForwardedReactionSettlesFromItsSavedRow() = runTest {
+        checkSavedReactionDelivery(""" "display_metadata":{"submission_id":"desktop-forward-44cd3aed3d174cca8ee32203aae36ab8"} """)
+    }
+
+    @Test
+    fun aForwardingTimeoutLeavesReactionDeliveryUnknown() = runTest {
+        val (chat, _) = resumedChat(backgroundScope, mapOf(
+            "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"▶️"}]}""",
+            "prompt.submit" to "error:4090:SESSION_OWNER_UNCONFIRMED",
+        ))
+
+        chat.react("row-2", ReplyReaction.Continue) { true }
+
+        val reaction = chat.state.value.messages.filterIsInstance<ChatMessage.User>().single { it.hidden }
+        assertEquals(SendCheck.Unknown, reaction.check)
+
+        chat.checkDelivery(reaction.key)
+        val checked = chat.state.value.messages.filterIsInstance<ChatMessage.User>().single { it.key == reaction.key }
+        assertEquals(SendCheck.Unknown, checked.check)
+    }
+
+    private suspend fun TestScope.checkSavedReactionDelivery(metadata: String) {
         val (chat, transport) = resumedChat(backgroundScope, mapOf(
             "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"▶️"}]}""",
             "prompt.submit" to SILENT,
@@ -487,13 +620,13 @@ class ChatSessionTest {
         val uncertain = chat.state.value.messages.filterIsInstance<ChatMessage.User>().single { it.check == SendCheck.Unknown }
 
         // It did arrive: the transcript now holds it, and the uncertain copy, with its Resend, goes.
-        history = history.removeSuffix("]}") + """,{"id":3,"role":"user","content":${JsonPrimitive(uncertain.text)}}]}"""
+        history = history.removeSuffix("]}") + """,{"id":3,"role":"user",$metadata,"content":${JsonPrimitive(uncertain.text)}}]}"""
         historyFails = false
         chat.retry()
         testScheduler.runCurrent()
 
         val prompts = chat.state.value.messages.filterIsInstance<ChatMessage.User>().filter { it.text == uncertain.text }
-        assertEquals(listOf("row-3"), prompts.map { it.key })
+        assertTrue(prompts.isEmpty())
     }
 
     @Test
@@ -507,7 +640,10 @@ class ChatSessionTest {
 
         assertEquals(SessionRefusal.OpenElsewhere, chat.state.value.refused)
         assertNull(chat.state.value.error)
-        assertTrue(chat.state.value.messages.any { it is ChatMessage.User && it.check == SendCheck.NotReceived })
+        val failed = chat.state.value.messages.filterIsInstance<ChatMessage.User>().single { it.check == SendCheck.NotReceived }
+        gateway.answer = { """{"row_id":2,"reactions":[]}""" }
+        chat.react("row-2", ReplyReaction.Continue) { true }
+        assertTrue(chat.state.value.messages.none { it.key == failed.key })
     }
 
     @Test
@@ -1947,6 +2083,7 @@ class ChatSessionTest {
             mapOf(
                 "session.resume" to """{"session_id":"rt1","running":false}""",
                 "prompt.submit" to """{"status":"queued"}""",
+                "message.react" to """{"row_id":2,"reactions":[{"author":"user","emoji":"❓"}]}""",
                 "session.interrupt" to """{"status":"interrupted"}""",
             ),
         )
@@ -1957,12 +2094,21 @@ class ChatSessionTest {
         transport.push(event("message.delta", "rt1", """{"text":"Working"}"""))
         chat.state.first { s -> (s.messages.last() as? ChatMessage.Assistant)?.text == "Working" }
         assertTrue(chat.send("then the tests", queue = true))
+        chat.react("row-2", ReplyReaction.Explain) { true }
+        assertTrue(chat.state.value.messages.filterIsInstance<ChatMessage.User>().any { it.hidden && it.queued })
         assertTrue(chat.send("and the docs", queue = true))
 
         // The gateway clears its queue on interrupt, so nothing would ever send these.
         assertEquals(listOf("then the tests", "and the docs"), chat.interrupt())
         assertTrue(transport.sent.value.any { it.isCall("session.interrupt") })
-        assertEquals(listOf("hello", "Hi! What next?", "Working"), chat.state.value.messages.map { it.textOf() })
+        val after = chat.state.value.messages
+        val reaction = after.filterIsInstance<ChatMessage.User>().single { it.hidden }
+        assertEquals(SendCheck.NotReceived, reaction.check)
+        assertFalse(reaction.queued)
+        assertEquals(listOf("hello", "Hi! What next?", "Working"), after.filterNot { it == reaction }.map { it.textOf() })
+        assertNull(chat.resend(reaction.key))
+        val resent = transport.sent.value.last { it.isCall("prompt.submit") }
+        assertEquals("hidden", resent.param("display_kind"))
     }
 
     /** A chat attached as rt1 whose turn is streaming "Working". */
@@ -1975,6 +2121,205 @@ class ChatSessionTest {
         transport.push(event("message.delta", "rt1", """{"text":"Working"}"""))
         chat.state.first { s -> (s.messages.last() as? ChatMessage.Assistant)?.text == "Working" }
         return chat to transport
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun aShorterSteerDoesNotHideALaterMatchOnTheNewestPage() = runTest {
+        val (chat, transport) = runningChat(backgroundScope, mapOf("session.steer" to """{"status":"queued"}"""))
+        assertEquals(SendOutcome.Sent, chat.steer("go"))
+        assertEquals(SendOutcome.Sent, chat.steer("go now"))
+        history = """{"session_id":"stored-1","messages":[{"id":70,"role":"user","display_kind":"steer","content":"go now"}]}"""
+        transport.push(event("message.complete", "rt1", """{"text":"Done"}"""))
+        runCurrent()
+        val users = chat.state.value.messages.filterIsInstance<ChatMessage.User>()
+        assertEquals(70L, users.single { it.text == "go now" }.rowId)
+        assertEquals(1, users.count { it.text == "go" })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun aPartialHistoryReadDoesNotConsumeTheSameSteerTwice() = runTest {
+        val cache = OfflineCache(InMemoryOfflineDao(), PlainSealer, EmptyCoroutineContext) { 5_000L }
+        history = """{"session_id":"stored-1","messages":[]}"""
+        val (connection, transport) = setup(
+            backgroundScope,
+            mapOf("session.resume" to """{"session_id":"rt1","running":true}""", "session.steer" to """{"status":"queued"}"""),
+        )
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope, cache = cache)
+        chat.start()
+        chat.state.first { it.historyLoaded && it.running }
+        repeat(2) { assertEquals(SendOutcome.Sent, chat.steer("again")) }
+        assertEquals(2, cache.savedTranscript(url, null, "stored-1")?.steers?.size)
+        assertNull(cache.savedTranscript(url, "other", "stored-1"))
+        history = """{"session_id":"stored-1","messages":[{"id":3,"role":"user","display_kind":"steer","content":"again"}]}"""
+        repeat(2) {
+            transport.push(event("message.start", "rt1"))
+            runCurrent()
+            assertEquals(2, chat.state.value.messages.filterIsInstance<ChatMessage.User>().size)
+            assertEquals(1, cache.savedTranscript(url, null, "stored-1")?.steers?.size)
+        }
+        historyMissing = true
+        transport.push(event("message.start", "rt1"))
+        runCurrent()
+        assertNull(cache.savedTranscript(url, null, "stored-1"))
+        assertEquals(1, chat.state.value.messages.filterIsInstance<ChatMessage.User>().size)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun steerSurvivesAStartReadThatReturnsAfterAcceptance() = runTest {
+        val (connection, transport) = setup(
+            backgroundScope,
+            mapOf("session.resume" to """{"session_id":"rt1","running":false}""", "session.steer" to """{"status":"queued"}"""),
+        )
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope)
+        chat.start()
+        chat.state.first { it.historyLoaded && it.runtimeSessionId != null }
+        val reading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        gateway.http = {
+            val snapshot = history
+            reading.complete(Unit)
+            release.await()
+            json(snapshot)
+        }
+        transport.push(event("message.start", "rt1"))
+        reading.await()
+        assertEquals(SendOutcome.Sent, chat.steer("use tabs"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("hello", "use tabs"), chat.state.value.messages.filterIsInstance<ChatMessage.User>().map { it.text })
+        transport.push(event("message.complete", "rt1", """{"text":"Done"}"""))
+        runCurrent()
+        assertEquals("use tabs", chat.state.value.messages.last().textOf())
+        history = """{"session_id":"stored-1","messages":[
+            {"id":3,"role":"user","content":"use tabs","display_kind":"steer"},{"id":4,"role":"assistant","content":"Done"}]}"""
+        transport.push(event("message.start", "rt1"))
+        runCurrent()
+        assertEquals(3L, chat.state.value.messages.filterIsInstance<ChatMessage.User>().single().rowId)
+        assertEquals(1, transport.sent.value.count { it.isCall("session.steer") })
+        assertTrue(transport.sent.value.none { it.isCall("prompt.submit") })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun reopeningKeepsRepeatedSteersUntilTheCombinedRowArrives() = runTest {
+        val cache = OfflineCache(InMemoryOfflineDao(), PlainSealer, EmptyCoroutineContext) { 5_000L }
+        val (connection, transport) = setup(
+            backgroundScope,
+            mapOf("session.resume" to """{"session_id":"rt1","running":true}""", "session.steer" to """{"status":"queued"}"""),
+        )
+        fun open() = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope, cache = cache)
+        val first = open()
+        first.start()
+        first.state.first { it.historyLoaded && it.running }
+        repeat(2) { assertEquals(SendOutcome.Sent, first.steer("hello")) }
+        first.stop()
+        val again = open()
+        again.start()
+        again.state.first { it.historyLoaded && it.running && it.savedCopyAt == null }
+        assertEquals(listOf("hello", "hello", "hello"), again.state.value.messages.filterIsInstance<ChatMessage.User>().map { it.text })
+        history = """{"session_id":"stored-1","messages":[{"id":1,"role":"user","content":"hello"},
+            {"id":2,"role":"assistant","content":"Hi!"},{"id":3,"role":"user","display_kind":"steer","content":"hello\nhello"}]}"""
+        transport.push(event("message.start", "rt1"))
+        runCurrent()
+        assertEquals(listOf("hello", "hello\nhello"), again.state.value.messages.filterIsInstance<ChatMessage.User>().map { it.text })
+        assertEquals(2, transport.sent.value.count { it.isCall("session.steer") })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun aSteerSentDuringTheFirstReadCannotMatchTheRunningPrompt() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val cache = OfflineCache(InMemoryOfflineDao(), PlainSealer, EmptyCoroutineContext) { 5_000L }
+        val (connection, _) = setup(
+            backgroundScope,
+            mapOf(
+                "session.resume" to """{"session_id":"rt1","running":true}""",
+                "session.steer" to """{"status":"queued"}""",
+            ),
+        )
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope, cache = cache)
+        gateway.http = {
+            release.await()
+            json(history)
+        }
+        chat.start()
+        runCurrent()
+        assertTrue(chat.state.value.running)
+        assertFalse(chat.state.value.historyLoaded)
+        assertEquals(SendOutcome.Sent, chat.steer("hello"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(2, chat.state.value.messages.filterIsInstance<ChatMessage.User>().count { it.text == "hello" })
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun pagingWithAnUnmatchedSteerKeepsTheNewerOfflineTurn() = runTest {
+        val page = (3..62).joinToString(",") { """{"id":$it,"role":"user","content":"Message $it"}""" }
+        history = """{"session_id":"stored-1","messages":[$page]}"""
+        var now = 5_000L
+        val cache = OfflineCache(InMemoryOfflineDao(), PlainSealer, EmptyCoroutineContext) { now }
+        val (connection, transport) = setup(
+            backgroundScope,
+            mapOf(
+                "session.resume" to """{"session_id":"rt1","running":false}""",
+                "session.steer" to """{"status":"queued"}""",
+                "prompt.submit" to """{"status":"streaming","user_row_id":63}""",
+            ),
+        )
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope, cache = cache)
+        chat.start()
+        runCurrent()
+        assertTrue(chat.send("go on"))
+        transport.push(event("message.start", "rt1"))
+        runCurrent()
+        assertTrue(chat.state.value.running)
+        now = 9_000L
+        assertEquals(SendOutcome.Sent, chat.steer("pending"))
+        assertEquals(5_000L, cache.savedTranscript(url, null, "stored-1")?.savedAt)
+        history = """{"session_id":"stored-1","messages":[$page,
+            {"id":63,"role":"user","content":"go on"},{"id":64,"role":"assistant","content":"Done"}]}"""
+        transport.push(event("message.complete", "rt1", """{"text":"Done"}"""))
+        runCurrent()
+        assertEquals(64L, cache.savedTranscript(url, null, "stored-1")?.rows?.last()?.id)
+        assertTrue(chat.state.value.olderMessages)
+        history = """{"session_id":"stored-1","messages":[{"id":1,"role":"user","content":"Earlier"}]}"""
+        chat.loadOlder()
+        runCurrent()
+        assertTrue(chat.state.value.messages.any { it.key == "row-1" })
+        assertEquals(64L, cache.savedTranscript(url, null, "stored-1")?.rows?.last()?.id)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun stoppingOnlyDropsUnstoredSteersFromTheInterruptedTurn() = runTest {
+        val cache = OfflineCache(InMemoryOfflineDao(), PlainSealer, EmptyCoroutineContext) { 5_000L }
+        val (connection, transport) = setup(
+            backgroundScope,
+            mapOf(
+                "session.resume" to """{"session_id":"rt1","running":true}""",
+                "session.interrupt" to """{"status":"interrupted"}""",
+                "session.steer" to """{"status":"queued"}""",
+            ),
+        )
+        val chat = ChatSession(url, "stored-1", "Greeting", connection, SessionsApi(client()), backgroundScope, cache = cache)
+        chat.start()
+        runCurrent()
+        assertTrue(chat.state.value.running)
+        assertEquals(SendOutcome.Sent, chat.steer("earlier"))
+        transport.push(event("message.complete", "rt1", """{"text":"Done"}"""))
+        transport.push(event("message.start", "rt1"))
+        runCurrent()
+        assertEquals(SendOutcome.Sent, chat.steer("pending"))
+        chat.interrupt()
+        transport.push(event("message.complete", "rt1", """{"status":"interrupted","text":""}"""))
+        runCurrent()
+        assertFalse(chat.state.value.running)
+        assertEquals(listOf("earlier"), cache.savedTranscript(url, null, "stored-1")?.steers?.map { it.text })
+        assertFalse(chat.state.value.messages.any { it.textOf() == "pending" })
     }
 
     @Test
@@ -2449,6 +2794,38 @@ class ChatSessionTest {
         results["config.get"] = "error:5000"
         chat.refreshReasoning()
         assertNull(chat.state.value.reasoningEffort)
+    }
+
+    @Test
+    fun aLateFastFailureKeepsTheLatestAcceptedPick() = runTest {
+        val (chat, transport) = resumedChat(backgroundScope, mapOf(
+            "session.resume" to """{"session_id":"rt1","info":{"fast":false}}""",
+        ))
+        gateway.answer = { call -> if (call.method == "config.set") null else "{}" }
+        val change = async { chat.setFast(true) }
+        val request = transport.awaitSent { it.isCall("config.set") }
+        gateway.answer = { "{}" }
+        chat.setFast(false)
+        chat.setFast(true)
+        transport.push("""{"jsonrpc":"2.0","id":${request["id"]},"error":{"code":4001,"message":"Unavailable"}}""")
+        change.await()
+        assertEquals(true, chat.state.value.fast)
+    }
+
+    @Test
+    fun aLateReasoningFailureKeepsTheAcceptedFastSetting() = runTest {
+        val results = mapOf(
+            "session.resume" to """{"session_id":"rt1","info":{"reasoning_effort":"low","fast":false}}""",
+        )
+        val (chat, transport) = resumedChat(backgroundScope, results)
+        gateway.answer = { call -> if (call.method == "config.set" && call.param("key") == "reasoning") null else "{}" }
+        val change = async { chat.setReasoningEffort("high") }
+        val request = transport.awaitSent { it.isCall("config.set") }
+        chat.setFast(true)
+        transport.push("""{"jsonrpc":"2.0","id":${request["id"]},"error":{"code":4001,"message":"Unavailable"}}""")
+        change.await()
+        assertEquals("low", chat.state.value.reasoningEffort)
+        assertEquals(true, chat.state.value.fast)
     }
 
     @Test
@@ -3715,6 +4092,23 @@ class ChatSessionTest {
     }
 
     @Test
+    fun aSideAnswerBeforeTheReceiptSettlesTheOriginalCard() = runTest {
+        val (chat, transport) = newChat(backgroundScope, mapOf("prompt.btw" to SILENT))
+        val start = async { chat.askAside("status") }
+        val request = transport.awaitSent { it.isCall("prompt.btw") }
+        val original = chat.state.value.messages.single().key
+        transport.push(event("btw.complete", "rt9", """{"task_id":"t1","question":"status","text":"Ready"}"""))
+        chat.state.first { state -> state.messages.any { it is ChatMessage.Command && it.output == "Ready" } }
+        transport.push("""{"jsonrpc":"2.0","id":${request["id"]},"result":{"task_id":"t1"}}""")
+        start.await()
+
+        val card = assertIs<ChatMessage.Command>(chat.state.value.messages.single())
+        assertEquals(original, card.key)
+        assertEquals("Ready", card.output)
+        assertFalse(card.running)
+    }
+
+    @Test
     fun aSideQuestionIsAnsweredIntoItsOwnCard() = runTest {
         val (chat, transport) = newChat(backgroundScope, mapOf("prompt.btw" to """{"task_id":"t1"}"""))
 
@@ -3948,7 +4342,7 @@ class ChatSessionTest {
     }
 
     @Test
-    fun sideTaskCompletionWithoutTaskIdCanBeDismissedWhileUsageCardsCannot() = runTest {
+    fun finishedCommandsAndSideTasksWithoutIdsDismissIndependently() = runTest {
         val (connection, transport) = setup(backgroundScope, mapOf(
             "session.resume" to """{"session_id":"rt1","running":false,"info":{}}""",
         ))
@@ -3959,9 +4353,14 @@ class ChatSessionTest {
 
         chat.askAside("")
         val usage = chat.state.value.messages.filterIsInstance<ChatMessage.Command>().single()
-        assertFalse(usage.canDismiss)
-        chat.dismissSideCard(usage)
-        assertEquals(listOf(usage), chat.state.value.messages.filterIsInstance<ChatMessage.Command>())
+        chat.showCommandOutput("/goal", "Goal set")
+        chat.showCommandOutput("/goal", "Goal set")
+        val goals = chat.state.value.messages.filterIsInstance<ChatMessage.Command>().drop(1)
+        assertTrue(goals.first().canDismiss)
+        chat.dismissSideCard(goals.first())
+        chat.dismissSideCard(goals.first())
+        assertEquals(listOf(usage, goals.last()), chat.state.value.messages.filterIsInstance<ChatMessage.Command>())
+        chat.dismissSideCard(goals.last())
 
         transport.push(event("background.complete", "rt1", """{"text":"Finished without an id."}"""))
         val card = chat.state.first { state ->
@@ -3970,6 +4369,8 @@ class ChatSessionTest {
         assertTrue(card.canDismiss)
         chat.dismissSideCard(card)
         assertEquals(listOf(usage), chat.state.value.messages.filterIsInstance<ChatMessage.Command>())
+        chat.dismissSideCard(usage)
+        assertTrue(chat.state.value.messages.none { it is ChatMessage.Command })
     }
 
     @Test
