@@ -1,8 +1,11 @@
 package dev.hermeskotlin.ui.chat
 
+import dev.hermeskotlin.core.chat.AgentScreen
 import dev.hermeskotlin.core.chat.ChatMessage
+import dev.hermeskotlin.core.chat.SendCheck
 import dev.hermeskotlin.core.chat.ToolActivity
 import dev.hermeskotlin.core.chat.TurnOutcome
+import dev.hermeskotlin.core.chat.TurnUsage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,6 +24,26 @@ class BlankRepliesTest {
     )
 
     @Test
+    fun quietToolsLeaveNoEmptyHeaderWhenActivityIsHidden() {
+        val quiet = thought.copy(silentBackground = true, tools = listOf(ToolActivity(id = "t", name = "search")))
+        val rows = listOf(quiet)
+        val counted = listOf(quiet.copy(usage = TurnUsage(10, 5, 0, 1)))
+        assertEquals(counted, counted.withoutBlankReplies(false, false, showUsage = true))
+        assertEquals(emptyList(), counted.withoutBlankReplies(false, false, showUsage = false))
+        val live = quiet.copy(silentBackground = false, streaming = true, text = "NO_RE")
+        assertEquals(emptyList(), listOf(live).withoutBlankReplies(showReasoning = false, showTools = false))
+        assertEquals(listOf(live), listOf(live).withoutBlankReplies(false, false, listOf(live.key)))
+        val words = live.copy(text = "No, thanks.")
+        assertEquals(listOf(words), listOf(words).withoutBlankReplies(showReasoning = false, showTools = false))
+        assertEquals(emptyList(), rows.withoutBlankReplies(showReasoning = false, showTools = false))
+        assertEquals(rows, rows.withoutBlankReplies(showReasoning = true, showTools = false))
+        assertEquals(rows, rows.withoutBlankReplies(showReasoning = false, showTools = true))
+        val screen = AgentScreen(listOf("form"), setOf("pick"), wait = false)
+        val form = listOf(quiet.copy(tools = listOf(quiet.tools.single().copy(agentScreen = screen))))
+        assertEquals(form, form.withoutBlankReplies(showReasoning = false, showTools = false))
+    }
+
+    @Test
     fun aReplyOfOnlyReasoningIsNotListedWhileReasoningIsHidden() {
         assertEquals(messages - thought, messages.withoutBlankReplies(showReasoning = false))
     }
@@ -28,5 +51,15 @@ class BlankRepliesTest {
     @Test
     fun everyReplyIsListedWhileReasoningShows() {
         assertEquals(messages, messages.withoutBlankReplies(showReasoning = true))
+    }
+
+    @Test
+    fun aReactionPromptOnlyAppearsWhenDeliveryNeedsAttention() {
+        val prompt = ChatMessage.User("reaction", "Internal follow-up", pending = true, hidden = true)
+        val failed = prompt.copy(pending = false, check = SendCheck.NotReceived)
+        for (showReasoning in listOf(false, true)) {
+            val checking = failed.copy(check = SendCheck.Checking)
+            assertEquals(listOf(failed, checking), listOf(prompt, prompt.copy(pending = false), failed, checking).withoutBlankReplies(showReasoning))
+        }
     }
 }
