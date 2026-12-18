@@ -1633,9 +1633,14 @@ private val SessionListFilter.label: StringResource
         SessionListFilter.Archived -> Res.string.sessions_nav_archived
     }
 
+/** The header title: the active profile's label, or the app's name when the gateway has none. */
+internal fun mainHeaderTitle(profiles: List<Profile>, activeProfile: String?): String =
+    profiles.firstOrNull { it.name == activeProfile }?.label ?: "Kyllene"
+
 /**
- * The app's name over the gateway in use, its dot showing the connection, and Settings; then the
- * search pill. With more than one profile, the name and gateway open a menu of them; otherwise the account sheet.
+ * The active profile's label, or the app's name when there is none, over the gateway in use, its dot
+ * showing the connection, and Settings; then the search pill. With more than one profile, the title and
+ * gateway open a menu of them; otherwise the account sheet.
  */
 @Composable
 internal fun MainHeader(
@@ -1645,7 +1650,7 @@ internal fun MainHeader(
     onAccount: () -> Unit,
     onSettings: () -> Unit,
     onSearch: (() -> Unit)?,
-    /** The gateway's profiles; with more than one, the header names the active one and opens them in a menu. */
+    /** The gateway's profiles; the header names the active one, and with more than one opens them in a menu. */
     profiles: List<Profile> = emptyList(),
     /** The active profile's name, the launch profile's included. */
     activeProfile: String? = null,
@@ -1659,7 +1664,6 @@ internal fun MainHeader(
     val accountLabel = stringResource(Res.string.sessions_account_and_gateways)
     val connectionText = stringResource(connectionWord(connection))
     val switching = profiles.size > 1
-    val active = profiles.firstOrNull { it.name == activeProfile }
     var menuOpen by remember { mutableStateOf(menuInitiallyOpen) }
     Column {
         Row(
@@ -1716,8 +1720,8 @@ internal fun MainHeader(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "Kyllene",
-                        // The name alone, without the mark beside it, so it carries the header.
+                        mainHeaderTitle(profiles, activeProfile),
+                        // The label alone, without the mark beside it, so it carries the header.
                         style = Theme[typography][heading].copy(
                             fontSize = if (isDesktop) 22.sp else 20.sp,
                             lineHeight = if (isDesktop) 27.sp else 24.sp,
@@ -1738,18 +1742,6 @@ internal fun MainHeader(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        // The profile takes what it needs up to a cap, and the gateway the rest: a long name of
-                        // either is cut short and the chevron always shows.
-                        if (switching && active != null) {
-                            Text(
-                                "· ${active.label}",
-                                style = Theme[typography][caption].copy(fontSize = 12.sp),
-                                color = Theme[colors][textSecondary],
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = PROFILE_NAME_MAX_WIDTH),
-                            )
-                        }
                         UnstyledIcon(
                             if (menuOpen) Lucide.ChevronUp else Lucide.ChevronDown,
                             contentDescription = null,
@@ -1799,9 +1791,6 @@ internal fun connectionWord(connection: ConnectionState?): StringResource = when
     is ConnectionState.Reconnecting -> Res.string.sessions_connection_reconnecting
     is ConnectionState.Connecting, ConnectionState.Idle -> Res.string.sessions_connection_connecting
 }
-
-/** The most the header's profile name takes, so the gateway's keeps some room beside it. */
-private val PROFILE_NAME_MAX_WIDTH = 120.dp
 
 /** How tall the search pill is drawn; the touch target around it can be taller. */
 private val SEARCH_PILL_HEIGHT = 40.dp
