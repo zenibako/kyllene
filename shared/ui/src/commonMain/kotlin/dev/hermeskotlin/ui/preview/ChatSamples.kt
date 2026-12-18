@@ -495,7 +495,7 @@ internal object ChatSamples {
 
     /** A gateway's profiles, `default` the one in use. */
     val profiles = listOf(
-        Profile("default", isDefault = true),
+        Profile("default", isDefault = true, botTitle = "Studio"),
         Profile("research", displayName = "Research"),
         Profile("writing", displayName = "Writing"),
     )

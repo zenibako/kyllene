@@ -56,6 +56,29 @@ class ProfilesApiTest {
     }
 
     @Test
+    fun botTitlesTakePrecedenceWithoutChangingRoutingIds() = runTest {
+        val api = ProfilesApi(createHttpClient(MockEngine { request ->
+            if (request.url.encodedPath == "/api/profiles/active") {
+                respond("""{"current":"default"}""", HttpStatusCode.OK, json)
+            } else {
+                respond(
+                    """{"profiles":[
+                       {"name":"default","is_default":true,"display_name":"Original","bot_title":"  Studio  "},
+                       {"name":"work","display_name":"Work","bot_title":"  "},
+                       {"name":"guest","bot_title":null},
+                       {"name":"reader","bot_title":"Library"}]}""",
+                    HttpStatusCode.OK, json,
+                )
+            }
+        }))
+
+        val roster = assertIs<ApiResult.Success<ProfileRoster>>(api.roster(url)).value
+        assertEquals(listOf("Studio", "Work", "guest", "Library"), roster.profiles.map { it.label })
+        assertEquals("default", roster.profiles.first().name)
+        assertEquals("Original", roster.profiles.first().displayName)
+    }
+
+    @Test
     fun rosterFallsBackToDefaultWhenTheActiveRouteFails() = runTest {
         val api = ProfilesApi(
             createHttpClient(

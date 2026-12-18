@@ -80,7 +80,7 @@ class SidebarHeaderTest {
         settle()
     }
 
-    private val three = listOf(Profile("default", isDefault = true), Profile("research", displayName = "Research"), Profile("writing", displayName = "Writing"))
+    private val three = listOf(Profile("default", isDefault = true, botTitle = "Studio"), Profile("research", displayName = "Research"), Profile("writing", displayName = "Writing"))
 
     @Test
     fun insightsRefreshesTheBoundGatewayLabelWithoutReloadingTheReport() {
@@ -125,12 +125,14 @@ class SidebarHeaderTest {
     @Test
     fun withProfilesTheHeaderOpensThemAndAPickSwitches() {
         show(three)
-        composeRule.onNodeWithText("default").assertIsDisplayed()
-        composeRule.onNodeWithText("· default").assertDoesNotExist()
-        composeRule.onNodeWithText("default").performClick()
+        composeRule.onNodeWithText("Studio").assertIsDisplayed()
+        composeRule.onNodeWithText("default").assertDoesNotExist()
+        composeRule.onNodeWithText("· Studio").assertDoesNotExist()
+        composeRule.onNodeWithText("Studio").performClick()
         settle()
         assertEquals(1, menuOpened)
         assertEquals(0, accountOpened)
+        composeRule.onNodeWithText("default").assertDoesNotExist()
         composeRule.onNodeWithText("Writing").assertIsDisplayed().performClick()
         settle()
         assertEquals("writing", picked?.name)
@@ -151,7 +153,7 @@ class SidebarHeaderTest {
     @Test
     fun theMenuReachesTheAccountSheet() {
         show(three)
-        composeRule.onNodeWithText("default").performClick()
+        composeRule.onNodeWithText("Studio").performClick()
         settle()
         composeRule.onNodeWithText("Account and gateways").performClick()
         assertEquals(1, accountOpened)

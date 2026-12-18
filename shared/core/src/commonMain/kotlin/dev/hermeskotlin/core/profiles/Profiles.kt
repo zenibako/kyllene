@@ -31,9 +31,13 @@ data class Profile(
     val model: String? = null,
     val provider: String? = null,
     val description: String? = null,
+    @SerialName("bot_title") val botTitle: String? = null,
 ) {
-    /** Desktop's label: the display name from profile.yaml when set, else the id. */
-    val label: String get() = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: name
+    /** Prefer the Bot Chat title. Keep the profile id for routing and for unnamed profiles. */
+    val label: String
+        get() = botTitle?.trim()?.takeIf { it.isNotEmpty() }
+            ?: displayName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: name
 }
 
 /** The gateway's profiles, and which one it runs as when a call names none. */
