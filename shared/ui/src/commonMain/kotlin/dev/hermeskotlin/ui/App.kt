@@ -608,7 +608,7 @@ private fun Home(
         closeDrawer()
     }
 
-    // A phone's open drawer is the chat list, whose Back leaves the app (ChatListBackHandler); a desktop's closes.
+    // A desktop's open drawer closes on Back; a phone's is the chat list (ChatListBackHandler).
     PlatformBackHandler(enabled = isDesktop && sidebar.isOpen && !sidebar.docked) { closeDrawer() }
     // A hosted room closes back to the chat before anything else.
     PlatformBackHandler(enabled = openRoom != null) { rooms.close() }
