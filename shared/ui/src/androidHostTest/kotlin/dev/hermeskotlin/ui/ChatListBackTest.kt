@@ -40,8 +40,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * On a phone, system Back in the open chat goes back to the chat list (the drawer), and on the list leaves the app;
- * whatever is open in front of the chat (a sheet, the sidebar's search) takes Back first (#560).
+ * On a phone, system Back in the open chat goes back to the chat list (the drawer), and on that list leaves the app;
+ * a list opened another way closes. Whatever is open in front of the chat (a sheet, the sidebar's search) takes Back first (#560).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -101,6 +101,66 @@ class ChatListBackTest {
         back()
 
         assertTrue(composeRule.activity.isFinishing)
+    }
+
+    /** Opens the list as its button does. */
+    private fun openList() {
+        composeRule.runOnIdle { scope.launch { sidebar.toggle() } }
+        composeRule.waitForIdle()
+        assertTrue(sidebar.isOpen)
+    }
+
+    @Test
+    fun backClosesAListOpenedWithItsButton() {
+        showHome()
+        openList()
+
+        back()
+
+        assertFalse(sidebar.isOpen)
+        assertEquals(0f, sidebar.fraction)
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun backStillLeavesTheAppAfterClosingTheList() {
+        showHome()
+        openList()
+        back()
+
+        back()
+
+        assertTrue(sidebar.isOpen)
+        assertFalse(composeRule.activity.isFinishing)
+
+        back()
+
+        assertTrue(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun aListBackOpenedEarlierDoesNotCountForTheNextOne() {
+        showHome()
+        back()
+        composeRule.runOnIdle { scope.launch { sidebar.close() } }
+        composeRule.waitForIdle()
+        openList()
+
+        back()
+
+        assertFalse(sidebar.isOpen)
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun backClosesTheListOverARoom() {
+        showHome(chatShown = false)
+        openList()
+
+        back()
+
+        assertFalse(sidebar.isOpen)
+        assertFalse(composeRule.activity.isFinishing)
     }
 
     @Test
