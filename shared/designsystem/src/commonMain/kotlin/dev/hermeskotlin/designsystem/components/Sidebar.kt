@@ -271,6 +271,7 @@ fun SidebarLayout(
                             .width(EDGE_GRIP)
                             .fillMaxHeight()
                             .pointerHoverIcon(ResizeHorizontalPointer)
+                            .claimHover()
                             .pointerInput(onDockedWidthChange) {
                                 detectTapGestures(onDoubleTap = { onDockedWidthChange(DOCKED_WIDTH) })
                             }
@@ -295,6 +296,7 @@ fun SidebarLayout(
                         .fillMaxSize()
                         .zIndex(1f)
                         .background(if (isEInkDevice) Color.Transparent else Color.Black.copy(alpha = 0.4f * p))
+                        .claimHover()
                         .pointerInput(Unit) { detectTapGestures { scope.launch { state.close() } } },
                 )
             }

@@ -23,7 +23,9 @@ import dev.hermeskotlin.core.sessions.putStartInstruction
 import dev.hermeskotlin.core.slash.SlashCommand
 import dev.hermeskotlin.core.slash.SlashResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -273,6 +275,10 @@ class ChatSession(
 
     /** The [turnStart] the loaded rows were last laid out with, so they're laid out again once it's known. */
     @kotlin.concurrent.Volatile private var rowsLaidOutFor: Double? = null
+
+    /** Collected while the owning tool result is on screen. */
+    fun pluginResults(tool: ToolActivity, parsing: CoroutineDispatcher = Dispatchers.Default) =
+        followPluginResult(tool, connection.state, parsing)
 
     fun start() {
         if (jobs.isNotEmpty()) return
@@ -1902,9 +1908,18 @@ class ChatSession(
      * covers the event going to a runtime this chat no longer holds (a reconnect, another chat open meanwhile).
      */
     private suspend fun followBackgroundTask(taskId: String) {
-        repeat(BACKGROUND_POLLS) {
-            delay(BACKGROUND_POLL_MS)
+        var polls = 0
+        while (polls < BACKGROUND_POLLS) {
+            val paused = if (connection.idle.value) {
+                connection.idle.first { !it }
+                true
+            } else {
+                withTimeoutOrNull(BACKGROUND_POLL_MS) { connection.idle.first { it } } != null
+            }
+            // Screen went off during the wait (or was off before it): wait until active, then check right away.
+            if (paused && connection.idle.value) connection.idle.first { !it }
             if (!isRunningTask(taskId)) return
+            polls++
             val rows = (sessions.messages(gateway, taskId, limit = 1, profile = profile) as? ApiResult.Success)?.value?.messages
             val last = rows?.lastOrNull()
             val answer = last?.takeIf { it.role == "assistant" && it.storedToolCalls.isEmpty() }?.text?.trim()
@@ -4141,7 +4156,10 @@ class ChatSession(
             }
             val (nextTurnStart, nextSource) = resolveResumedTurnStart(state, running, resumable, nextMessages)
             state.copy(
-                attachment = Attachment.Attached(runtimeId),
+                // Only the authority's reply to this exact row can establish a rotation mapping.
+                attachment = Attachment.Attached(runtimeId, stored.takeIf {
+                    client.sessionAuthority && it != runtimeId && result.string("stored_session_id") == runtimeId
+                }),
                 running = running,
                 turnStartedAtMillis = nextTurnStart,
                 turnStartSource = nextSource,
