@@ -21,3 +21,12 @@ internal actual val Lato = FontFamily(
     Font(R.font.lato_bold, FontWeight.Bold),
     Font(R.font.lato_black, FontWeight.Black),
 )
+
+private val families = mapOf(
+    "sans-serif" to FontFamily.SansSerif,
+    "serif" to FontFamily.Serif,
+    "monospace" to FontFamily.Monospace,
+)
+
+actual val systemFontFamilies = families.keys.toList()
+internal actual fun systemFontFamily(name: String): FontFamily = families.getValue(name)

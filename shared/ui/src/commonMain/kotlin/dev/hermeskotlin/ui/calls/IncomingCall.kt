@@ -84,7 +84,7 @@ import org.koin.compose.koinInject
 fun IncomingCallScreen(caller: String, why: String, onAnswer: () -> Unit, onDecline: () -> Unit) {
     val settings = koinInject<SettingsStore>().settings.collectAsState().value ?: return
     val palette = AccentPalette.named(settings.accent)
-    appTheme(palette)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
+    appTheme(palette, settings.fontFamily)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
         CompositionLocalProvider(LocalAccentPalette provides palette) {
             ProvideAppWords { IncomingCallView(caller, why, onAnswer, onDecline) }
         }
@@ -158,7 +158,7 @@ fun InCallScreen(model: PhoneCallModel) {
             delay(1_000)
         }
     }
-    appTheme(palette)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
+    appTheme(palette, settings.fontFamily)(appScheme(if (settings.pureBlack) PureBlack else ColorScheme.Dark)) {
         CompositionLocalProvider(LocalAccentPalette provides palette) {
             ProvideAppWords { InCallView(state, seconds, onMute = model::toggleMute, onEnd = model::hangUp) }
         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import dev.hermeskotlin.core.chat.ChatMessage
 import dev.hermeskotlin.core.chat.ChatState
 import dev.hermeskotlin.core.chat.ControlAction
+import dev.hermeskotlin.core.chat.ConnectionRequest
 import dev.hermeskotlin.core.chat.InputRequest
 import dev.hermeskotlin.core.chat.SessionControl
 import dev.hermeskotlin.core.chat.TodoList
@@ -30,7 +31,7 @@ interface ChatActions {
      * Sends the composer. Mid-turn it goes the way [mode] says (steered in, queued, or sent after a stop),
      * or as [runningSend] says when no mode was picked for this message.
      */
-    fun send(mode: RunningSend? = null)
+    fun send(mode: RunningSend? = null, hideKeyboard: () -> Unit = {})
 
     /** What Send does while a reply runs, from Settings. */
     val runningSend: StateFlow<RunningSend> get() = DefaultRunningSend
@@ -60,6 +61,7 @@ interface ChatActions {
     /** Starts a `/btw` side question about the selection in the composer. */
     fun askAside(source: CommentSource, anchor: SelectionAnchor)
 
+    fun answerConnection(request: ConnectionRequest, name: String?, allow: Boolean, values: Map<String, String>)
     fun answer(request: InputRequest, result: JsonObject)
 
     fun pickSuggestion(suggestion: SlashSuggestion)
@@ -120,6 +122,9 @@ interface ChatActions {
 
     /** Takes an unsettled prompt back into the composer to change it. */
     fun editMessage(key: String)
+
+    /** Dismisses the local copy when a standalone thread prompt's delivery could not be confirmed. */
+    fun dismissUnconfirmedSend(key: String)
 
     fun retry()
 

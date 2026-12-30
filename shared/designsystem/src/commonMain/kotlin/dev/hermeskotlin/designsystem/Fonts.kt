@@ -13,3 +13,7 @@ internal expect val GeistMono: FontFamily
  * Kompakt E Ink look (KompaktTheme.kt). License: LATO-OFL.txt.
  */
 internal expect val Lato: FontFamily
+
+/** Families available to this renderer. A saved choice can be missing after restoring on another device. */
+expect val systemFontFamilies: List<String>
+internal expect fun systemFontFamily(name: String): FontFamily

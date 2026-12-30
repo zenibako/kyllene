@@ -2,6 +2,7 @@ package dev.hermeskotlin.designsystem
 
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -108,8 +109,12 @@ val KompaktTheme = buildThemeV2 {
 /** Whether this is an E Ink phone that should get [KompaktTheme] (a Mudita Kompakt). */
 expect val isEInkDevice: Boolean
 
-/** The theme to draw in: [KompaktTheme] on a Kompakt, else [hermesTheme] in [accent]. */
-fun appTheme(accent: AccentPalette) = if (isEInkDevice) KompaktTheme else hermesTheme(accent)
+/**
+ * The theme to draw in: [KompaktTheme] on a Kompakt, else [hermesTheme] in [accent] and the [fontFamily] picked in
+ * Settings. The Kompakt look is always Lato.
+ */
+@Composable
+fun appTheme(accent: AccentPalette, fontFamily: String?) = if (isEInkDevice) KompaktTheme else hermesTheme(accent, fontFamily)
 
 /** The color scheme for [appTheme]: [Kompakt] on a Kompakt, else [scheme] (light, dark or pure black). */
 fun appScheme(scheme: ColorScheme): ColorScheme = if (isEInkDevice) Kompakt else scheme
